@@ -47,7 +47,12 @@ async def handle_platform_exception(
         details=exc.details,
     )
 
-    return JSONResponse(status_code=exc.status_code, content=content.model_dump())
+    headers = {}
+    retry_after = getattr(exc, "retry_after_seconds", None)
+    if retry_after is not None:
+        headers["Retry-After"] = str(retry_after)
+
+    return JSONResponse(status_code=exc.status_code, content=content.model_dump(), headers=headers)
 
 
 async def handle_pydantic_validation_error(

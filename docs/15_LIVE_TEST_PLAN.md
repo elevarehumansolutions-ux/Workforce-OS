@@ -483,6 +483,16 @@ Deploy first (rebuild the api and frontend; no migration; hard refresh).
    reassignment reads "reassigned task T from A to B"; "Show what changed" lists lines such as "Role: A → B" with
    no long ids; deadlines show in your local time. The dashboard's Recent activity uses the same sentences.
 
+## Stage 13: Attempt limits and backups (to-do 84)
+
+Deploy first (rebuild api and frontend; no migration).
+
+1. With an email nobody uses (so no real account is blocked), enter a wrong password 11 times. The 11th says
+   "Too many attempts. Wait 15 minutes and try again." (or fewer minutes). Your own account still signs in.
+2. Sign in normally and use the app: nothing else changed.
+3. On the server: take a backup and run the restore check (`14_PRODUCTION_TROUBLESHOOTING.md` section 15); add the
+   cron line; next morning check the log; copy one backup to your laptop.
+
 ## What to send me after each stage
 
 - What you did, what you expected, what happened.

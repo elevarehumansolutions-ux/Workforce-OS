@@ -1496,6 +1496,15 @@ Raised by Emmanuel: the "Switch company" entry hid itself for one company, so a 
 - **The menu entry is always shown** ("Companies" with one, "Switch company (N)" with several), because it is now also where a company is created.
 - **Rejected:** creating a company by registering again with a second email (the original workaround), and asking more than the name at creation (everything else is the normal onboarding).
 
+## 2026-12-01 — Slice 0: attempt limits and database backups (limits BUILT; backups scripted, to be switched on)
+**Emmanuel: "yes to all, build slice 0"** (also confirming the plan's open questions: a person declares what is simple, off by default; slice 0 then 1; the starting weights; one working day for "blocked too long").
+**Limits:** a small own module over Redis. **Rejected:** `slowapi` (a new dependency whose per-email keys are awkward, and the code is short); limits in Caddy (needs a custom Caddy build, and cannot see the email); blocking requests when Redis is down (it would lock every customer out). Numbers in `07_SECURITY.md`.
+**Backups:** nightly `pg_dump` on the server, 14 days kept, a restore check into a throwaway database, and a weekly copy to another machine. **Not decided:** automatic off-server storage (needs a storage account and a cost decision).
+
+## 2026-12-01 — Bring forward triage, early warning, one-person risk and a morning briefing (DIRECTION AGREED, NOT BUILT)
+**Raised by Emmanuel.** Suggest who should get a task (when it has no owner, while a manager creates one, and when work is stuck), assign simple work automatically, plus early warning on cases likely to be late, one-person risk and a morning briefing. This widens scope: `06_AI_DESIGN.md` placed workload analysis in a later phase.
+**Proposed, to confirm:** rules rather than an AI model first (instant, free, explainable); reasons always shown; a person declares what is simple, off by default; nothing moves without approval except that declared work. Plan: `17_TRIAGE_AND_EARLY_WARNING_PLAN.md`.
+
 ## 2026-12-01 — The audit log is written for people, not developers (BUILT, to-do 82)
 **Raised by Emmanuel (live testing):** a move read "updated employee", and "Show what changed" printed raw data with ids.
 **Decision:** the server translates at read time (`audit_and_notification/readable.py`): names for ids (including deleted things), plain field labels, only changed fields, fuller sentences for moves, head changes and reassignments; the raw data is gone from the screen but still in the API. Stored rows are untouched, so old entries read the same way. **Rejected:** translating in the browser (it would need every list loaded and cannot name deleted things); storing sentences when the action happens (old rows would stay unreadable, and names would go stale). **Known limit:** names are today's names (a person renamed since shows the new name).

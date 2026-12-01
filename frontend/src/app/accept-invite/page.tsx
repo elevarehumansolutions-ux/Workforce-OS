@@ -297,6 +297,13 @@ function AcceptInviteContent() {
       true
     );
   }
+  if (linkProblem === "RATE_LIMITED") {
+    return problemScreen(
+      "Too many attempts",
+      "Your link is fine. Wait a few minutes, then open it again.",
+      false
+    );
+  }
   if (linkProblem) {
     return problemScreen(
       "This invite link isn't valid",

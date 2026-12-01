@@ -2,10 +2,11 @@
 
 import logging
 
-from fastapi import APIRouter, Cookie, Depends, Response
+from fastapi import APIRouter, Cookie, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_db, get_current_user, get_current_membership
+from app.core.rate_limit import limit_by_address, limit_email_sending, limit_login
 from app.core.schemas import MessageResponse
 from app.modules.tenancy_identity.models import Membership, User
 from app.modules.auth.schemas import (
@@ -41,10 +42,12 @@ router = APIRouter()
 @router.post("/register", status_code=200)
 async def register(
     data: RegisterRequest,
+    request: Request,
     response: Response,
     db: AsyncSession = Depends(get_db),
 ) -> AuthResponse:
     """Register a new account and return tokens."""
+    await limit_by_address(request, "register", 30)
     service = AuthService(db)
     return await service.register(data, response)
 
@@ -52,12 +55,14 @@ async def register(
 @router.post("/verify-email", status_code=200)
 async def verify_email(
     data: VerifyEmailRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> MessageResponse:
     """Verify a newly registered account's email address.
 
     Uses the token from the verification link sent to the user's email.
     """
+    await limit_by_address(request, "verify-email")
     service = AuthService(db)
     return await service.verify_email(data.token)
 
@@ -65,6 +70,7 @@ async def verify_email(
 @router.post("/resend-verification", status_code=200)
 async def resend_verification(
     data: ResendVerificationRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> MessageResponse:
     """Request a new verification email.
@@ -72,6 +78,7 @@ async def resend_verification(
     Always returns a generic success message, regardless of whether the
     email exists or is already verified.
     """
+    await limit_email_sending(request, str(data.email).lower())
     service = AuthService(db)
     return await service.resend_verification_email(data.email)
 
@@ -79,21 +86,26 @@ async def resend_verification(
 @router.post("/login", status_code=200)
 async def login(
     data: LoginRequest,
+    request: Request,
     response: Response,
     db: AsyncSession = Depends(get_db),
 ) -> AuthResponse:
     """Authenticate by email/password and return tokens."""
+    await limit_login(request, str(data.email).lower())
     service = AuthService(db)
     return await service.login(data, response)
 
 
 @router.post("/refresh", status_code=200)
 async def refresh(
+    request: Request,
     response: Response,
     db: AsyncSession = Depends(get_db),
     refresh_token: str | None = Cookie(default=None),
 ) -> TokenResponse:
     """Issue a new access token from the refresh token cookie."""
+    # High: every signed-in person in an office refreshes from the same address.
+    await limit_by_address(request, "refresh", 300)
     service = AuthService(db)
     return await service.refresh(refresh_token, response)
 
@@ -112,10 +124,12 @@ async def logout(
 @router.post("/change-password", status_code=200)
 async def change_password(
     data: ChangePasswordRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> MessageResponse:
     """Change the authenticated user's own password."""
+    await limit_by_address(request, "change-password", 20)
     service = AuthService(db)
     return await service.change_password(current_user, data)
 
@@ -123,6 +137,7 @@ async def change_password(
 @router.post("/forgot-password", status_code=200)
 async def forgot_password(
     data: ForgotPasswordRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> MessageResponse:
     """Request a password reset link.
@@ -130,6 +145,8 @@ async def forgot_password(
     Always returns a generic success message, regardless of whether the
     email is registered.
     """
+    # Counted for any address typed, known or not, so the limit reveals nothing about who exists.
+    await limit_email_sending(request, str(data.email).lower())
     service = AuthService(db)
     return await service.forgot_password(data.email)
 
@@ -137,9 +154,11 @@ async def forgot_password(
 @router.post("/reset-password", status_code=200)
 async def reset_password(
     data: ResetPasswordRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> MessageResponse:
     """Complete a password reset using the token from the reset-password email."""
+    await limit_by_address(request, "reset-password")
     service = AuthService(db)
     return await service.reset_password(data.token, data.new_password)
 
@@ -160,6 +179,7 @@ async def me(
 @router.post("/invite-preview", status_code=200)
 async def invite_preview(
     data: VerifyEmailRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> InvitePreviewResponse:
     """What an invite link is for: the company, the role, the prefilled name, and whether the email
@@ -167,12 +187,14 @@ async def invite_preview(
 
     Reuses the ``{token}`` body of verify-email.
     """
+    await limit_by_address(request, "invite-preview")
     return await AuthService(db).preview_invite(data.token)
 
 
 @router.post("/accept-invite-existing", status_code=200)
 async def accept_invite_existing(
     data: AcceptInviteExistingRequest,
+    request: Request,
     response: Response,
     db: AsyncSession = Depends(get_db),
 ) -> AuthResponse | JoinedCompanyResponse:
@@ -180,6 +202,7 @@ async def accept_invite_existing(
 
     With ``keep_current_company`` the person's current session is left alone (see the service).
     """
+    await limit_by_address(request, "accept-invite-existing", 30)  # it checks a password
     return await AuthService(db).accept_invite_existing(data, response)
 
 
@@ -216,6 +239,7 @@ async def create_organization(
 @router.post("/delete-organization", status_code=200)
 async def delete_organization(
     data: DeleteOrganizationRequest,
+    request: Request,
     response: Response,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -231,6 +255,7 @@ async def delete_organization(
     session_opened: false}`` and leaves the session alone. 409 ``LAST_COMPANY`` if it is the only
     company the caller can enter.
     """
+    await limit_by_address(request, "delete-organization", 20)  # it checks a password
     return await AuthService(db).delete_company(
         current_user, current, data.organization_id, data.confirm_name, data.password, refresh_token, response
     )
@@ -262,6 +287,7 @@ async def restore_organization(
 @router.post("/accept-invite", status_code=200)
 async def accept_invite(
     data: AcceptInviteRequest,
+    request: Request,
     response: Response,
     db: AsyncSession = Depends(get_db),
 ) -> AuthResponse:
@@ -269,5 +295,6 @@ async def accept_invite(
 
     Creates the account and logs straight in, same as register().
     """
+    await limit_by_address(request, "accept-invite")
     service = AuthService(db)
     return await service.accept_invite(data, response)

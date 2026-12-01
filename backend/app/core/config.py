@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     # mean the app's own Settings requires a value it must never actually have.
 
     redis_url: str
+    # Limits on repeated login, password and invite attempts (app/core/rate_limit.py).
+    # On unless switched off; the tests switch it off, because they all come from one address.
+    rate_limit_enabled: bool = True
 
     # JWT Security
     jwt_secret_key: str

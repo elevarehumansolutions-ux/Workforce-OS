@@ -57,6 +57,20 @@ class InvalidCredentialsException(PlatformError):
         super().__init__(message, code, status_code, details)
 
 
+class RateLimitedException(PlatformError):
+    """Raised when one caller has tried something too many times in a short time.
+
+    ``retry_after_seconds`` is sent back in the ``Retry-After`` header.
+    """
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        """Say in minutes how long to wait."""
+        self.retry_after_seconds = retry_after_seconds
+        minutes = max(1, (retry_after_seconds + 59) // 60)
+        wait = "1 minute" if minutes == 1 else f"{minutes} minutes"
+        super().__init__(f"Too many attempts. Wait {wait} and try again.", "RATE_LIMITED", 429)
+
+
 class ResourceInUseException(PlatformError):
     """Raised when deletion is blocked because the resource is still in use.
 
