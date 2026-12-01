@@ -65,7 +65,7 @@ HTTPS/TLS everywhere, no plaintext HTTP endpoint in any environment past local d
 
 ## Rate limiting
 
-Login and refresh endpoints get basic rate limiting per IP/account (e.g. via `slowapi` or a reverse-proxy layer) to blunt credential-stuffing and brute-force attempts. Not built yet, flagged as an MVP-baseline item, not a Phase 2 nice-to-have, an unthrottled login endpoint is a real, immediate risk, not a hypothetical one.
+**BUILT 2026-12-01** (`app/core/rate_limit.py`, Redis fixed windows, no extra library). Login: 10 tries per address+email and 100 per address in 15 minutes, 50 per account per hour. Refresh: 300 per address per 15 minutes. Emails (forgot password, resend verification): 5 per account and 30 per address per hour, counted for unknown addresses too. Token and password forms (register 30, verify-email 60, reset-password 60, invite-preview 60, accept-invite 60, accept-invite-existing 30, change-password 20, delete-organization 20) per address per 15 minutes. Refusal: **429** `RATE_LIMITED` with `Retry-After`. The caller's address is the last `X-Forwarded-For` entry (set by Caddy; the api has no public port). **Accepted trade-offs:** if Redis is unreachable requests are allowed (logged); someone could hold one account at its hourly limit from many addresses. Switch: `RATE_LIMIT_ENABLED`. Original note: login and refresh endpoints get basic rate limiting per IP/account (e.g. via `slowapi` or a reverse-proxy layer) to blunt credential-stuffing and brute-force attempts. Not built yet, flagged as an MVP-baseline item, not a Phase 2 nice-to-have, an unthrottled login endpoint is a real, immediate risk, not a hypothetical one.
 
 ## Data protection — flagged as needing legal review, not asserted as compliant
 

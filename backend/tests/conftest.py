@@ -133,6 +133,12 @@ async def register_verified_and_login(client, **overrides) -> dict:
     return login_resp.json()
 
 
+@pytest_asyncio.fixture(autouse=True)
+async def no_rate_limits(monkeypatch):
+    """Every test comes from the same address, so the attempt limits are off (their own tests turn them on)."""
+    monkeypatch.setattr(settings, "rate_limit_enabled", False)
+
+
 @pytest_asyncio.fixture
 async def client(db_session):
     """An httpx client that drives the real FastAPI app.

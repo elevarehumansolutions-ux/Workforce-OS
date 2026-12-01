@@ -250,8 +250,8 @@ the rest stays for later, not because it's forgotten:
   through the normal signup flow, and scoring history accrues from real use.
   What the trend and leaderboard screens show before any history exists is an
   open question in `09_PROGRESS.md` M15.
-- No confirmed database backup strategy (the `postgres_data` volume
-  persists across redeploys, but nothing ships it off the box).
+- Database backups: scripts and the nightly cron line are in `14_PRODUCTION_TROUBLESHOOTING.md` section 15
+  (added 2026-12-01; confirm there that they are switched on). Copies leave the server only by hand.
 - No investor-facing polish pass — this is an internal working
   environment, not the demo environment M15 describes.
 - No staging/production split — one box, one environment.

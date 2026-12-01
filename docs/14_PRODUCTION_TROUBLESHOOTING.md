@@ -607,6 +607,73 @@ Line by line:
 
 ---
 
+## 15. Database backups (and proving one restores)
+
+Two scripts in `backend/scripts/backup/`. Run as `deploy` on the server.
+
+**Take one now**
+```bash
+cd /opt/elevare
+sh backend/scripts/backup/backup_db.sh
+ls -lh ~/backups
+```
+- `sh <script>` runs it. Success prints `backup written: .../elevare_<date>_<time>.dump (size)`.
+- `ls -lh` lists the folder with readable sizes. Look for `-rw-------` (only you can read it) and a size that is
+  not near zero and grows slowly over time. A sudden drop in size is the thing to question.
+
+**What the script does, line by line**
+- `set -eu`: stop at the first failed command or missing variable, instead of carrying on with a bad file.
+- `umask 077`: new files are private to this user; a backup holds every customer's data.
+- `docker compose ... exec -T db pg_dump -U elevare -d elevare_db --format=custom > file.part`: run `pg_dump`
+  inside the `db` container as the owner (`elevare`, which sees every company; the app role would not); `-T` means
+  no terminal, so the output can be redirected; `custom` format is compressed and restorable with `pg_restore`.
+- `pg_restore --list < file.part`: only reads the file's table of contents; it fails on a damaged or empty file.
+- `mv file.part file`: the final name appears only for a good backup.
+- `find ... -mtime +14 -delete`: remove backups older than 14 days, after the new one succeeded.
+
+**Prove it restores** (do this once now, then monthly)
+```bash
+sh backend/scripts/backup/check_restore.sh "$(ls ~/backups/elevare_*.dump | tail -1)"
+```
+- `ls ... | tail -1`: file names start with the date, so the last one listed is the newest.
+- The script creates the database `elevare_restore_check`, loads the backup into it, counts companies, users,
+  employees and tasks there and in the live database, then drops it (`trap ... EXIT` drops it even on an error).
+  The live database is only read.
+- Good: two similar tables of counts and `RESTORE OK`. Bad: an error from `pg_restore`, or counts of 0 where the
+  live table has rows.
+
+**Run it every night**
+```bash
+crontab -e
+```
+add this one line, save, then check it with `crontab -l`:
+```
+30 1 * * * /bin/sh /opt/elevare/backend/scripts/backup/backup_db.sh >> /home/deploy/backups/backup.log 2>&1
+```
+- `30 1 * * *`: minute 30, hour 1, every day (server time), before the 02:00 jobs.
+- `>> ... backup.log 2>&1`: append both normal output and errors to a log (the folder exists after the first manual run).
+- Next morning: `tail -3 ~/backups/backup.log` should show a `backup written` line dated today.
+
+**Keep a copy off the server** (a lost or broken server takes its own backups with it). From your laptop, weekly:
+```bash
+mkdir -p ~/elevare-backups && chmod 700 ~/elevare-backups
+scp "deploy@<server-ip>:backups/elevare_*.dump" ~/elevare-backups/
+```
+- `scp` copies files over SSH; the quotes make the `*` expand on the server, not on your laptop.
+- `chmod 700`: only you can open the folder. It holds real customer data; do not put it in a shared drive.
+
+**Restoring after a real loss** replaces live data, so stop and plan it first. On a NEW server the `elevare_app`
+role must be created (`scripts/db/provision_app_role.sql`) before `pg_restore`.
+
+**Login limits ("Too many attempts"):** counters live in Redis and expire on their own (15 minutes or 1 hour). To
+clear them all in an emergency:
+```bash
+docker compose -f docker-compose.prod.yml exec -T redis sh -c 'redis-cli --scan --pattern "ratelimit:*" | xargs -r redis-cli del'
+```
+`--scan --pattern` lists only the limit counters; `xargs -r redis-cli del` deletes them, and does nothing when
+there are none. In the api log, `Rate limit reached` shows which action; `Rate limit check failed` means Redis was
+unreachable and requests were let through.
+
 ## Incident log
 
 ### 2026-11-18: the helper's `unfreeze` did nothing, so a re-opened quarter was still frozen (found by Emmanuel)

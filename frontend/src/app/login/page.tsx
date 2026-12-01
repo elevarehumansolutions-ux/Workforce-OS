@@ -47,9 +47,7 @@ function friendlyLoginError(err: ApiError): string {
     case "NO_ACTIVE_MEMBERSHIP":
       return "Your access to this organization has been removed. Ask your HR administrator to reactivate you.";
     default:
-      if (err.status === 429) {
-        return "Too many attempts. Wait a moment and try again.";
-      }
+      // Includes "too many attempts", whose message says how long to wait.
       return err.message;
   }
 }

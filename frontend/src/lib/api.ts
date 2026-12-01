@@ -236,7 +236,11 @@ export async function apiFetch<T = unknown>(path: string, options: ApiFetchOptio
 
     try {
       await refreshAccessToken();
-    } catch {
+    } catch (refreshError) {
+      // "Too many attempts" says nothing about the session: keep the person signed in and show it.
+      if (refreshError instanceof ApiError && refreshError.status === 429) {
+        throw refreshError;
+      }
       // The refresh token is gone or expired too — there's no session left
       // to recover. Clear the stale access token and send the person back
       // to log in rather than leaving every screen stuck on "Request failed".
