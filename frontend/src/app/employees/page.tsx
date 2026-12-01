@@ -15,6 +15,7 @@ interface AuditRow {
   actor_user_id: string | null;
   actor_name?: string | null;
   subject?: string | null;
+  headline?: string | null;
   action: string;
   entity_type: string;
   created_at: string;
@@ -36,7 +37,7 @@ interface HubData {
 }
 
 function actionText(row: AuditRow): string {
-  return describeActivity(row.action, row.entity_type, row.subject);
+  return describeActivity(row.action, row.entity_type, row.subject, row.headline);
 }
 
 async function loadHub(): Promise<HubData> {

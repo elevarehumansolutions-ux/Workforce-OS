@@ -157,6 +157,39 @@ class AuditRepository:
                     labels[row_id] = str(text)
         return labels
 
+    async def get_names_for_ids(
+        self, organization_id: uuid.UUID, wanted: dict[str, list[uuid.UUID]]
+    ) -> dict[uuid.UUID, str]:
+        """``{id: name}`` for ids mentioned inside audit changes, one query per kind of thing.
+
+        Deleted things keep their name (their row stays). A role is named with its department,
+        and a person by name only. Row-level security keeps every lookup inside the company.
+        """
+        # Imported here, not at the top: these modules import this one.
+        from app.modules.organization.models import Department, Employee, Position
+
+        names: dict[uuid.UUID, str] = {}
+        for kind, ids in wanted.items():
+            if kind == "user":
+                names.update(await self.get_actor_names(organization_id, ids))
+            elif kind == "employee":
+                result = await self._db.execute(
+                    select(Employee.id, Employee.first_name, Employee.last_name).where(Employee.id.in_(ids))
+                )
+                for row_id, first, last in result.all():
+                    names[row_id] = f"{first} {last}"
+            elif kind == "position":
+                result = await self._db.execute(
+                    select(Position.id, Position.title, Department.name)
+                    .join(Department, Department.id == Position.department_id)
+                    .where(Position.id.in_(ids))
+                )
+                for row_id, title, department in result.all():
+                    names[row_id] = f"{title} ({department})"
+            else:
+                names.update(await self.get_current_labels(kind, ids))
+        return names
+
     async def get_actor_names(
         self, organization_id: uuid.UUID, user_ids: list[uuid.UUID]
     ) -> dict[uuid.UUID, str]:

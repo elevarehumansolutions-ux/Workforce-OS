@@ -10,6 +10,7 @@ from .enums import NotificationCategory
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .repository import AuditRepository, NotificationRepository
+from .readable import collect_ids, describe_changes, headline
 from .subjects import label_from_changes
 from .models import AuditLog, Notification
 
@@ -137,6 +138,18 @@ class AuditService:
                 if row.entity_id in current:
                     labels[row.id] = current[row.entity_id]
         return labels
+
+    async def get_readable_changes(
+        self, organization_id: uuid.UUID, rows: list[AuditLog], subjects: dict[uuid.UUID, str]
+    ) -> dict[uuid.UUID, tuple[str | None, list[dict]]]:
+        """``{audit row id: (headline or None, changed lines)}``, with ids turned into names."""
+        wanted = collect_ids([row.changes for row in rows])
+        names = await self._repo.get_names_for_ids(organization_id, wanted)
+        readable = {}
+        for row in rows:
+            sentence = headline(row.action, row.entity_type, row.changes, subjects.get(row.id), names)
+            readable[row.id] = (sentence, describe_changes(row.changes, names))
+        return readable
 
     async def get_actor_names(
         self, organization_id: uuid.UUID, rows: list[AuditLog]

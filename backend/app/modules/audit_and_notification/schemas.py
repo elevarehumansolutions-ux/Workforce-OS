@@ -8,6 +8,16 @@ from pydantic import BaseModel, ConfigDict, Field
 from .enums import NotificationCategory
 
 
+class AuditChangeLine(BaseModel):
+    """One changed field in words. ``before`` is None for something newly set."""
+
+    label: str
+    before: str | None
+    after: str
+    # True when before/after are timestamps the screen should show in the reader's timezone.
+    is_time: bool
+
+
 class AuditLogResponse(BaseModel):
     """Serialisable representation of an AuditLog row returned to the client."""
 
@@ -25,6 +35,10 @@ class AuditLogResponse(BaseModel):
     entity_type: str
     entity_id: UUID
     changes: dict | None
+    # A fuller sentence than action + subject gives ("moved employee Ada to Writer (Marketing)").
+    headline: str | None = None
+    # ``changes`` in words, for people; ``changes`` itself stays for support and debugging.
+    details: list[AuditChangeLine] = []
     created_at: datetime
 
 

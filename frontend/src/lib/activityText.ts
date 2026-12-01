@@ -75,7 +75,12 @@ function kindWord(entityType: string): string {
 
 // ``subject`` is what the row was about, from the server ("Chidi Okafor (chidi@x.com)", "Sales").
 // With it the sentence names the thing: "added employee Chidi Okafor (chidi@x.com)".
-export function describeActivity(action: string, entityType: string, subject?: string | null): string {
+// ``headline`` is a whole sentence from the server for changes "updated X" would hide (a move,
+// a reassignment, a new department head); when there is one it is used as it is.
+export function describeActivity(action: string, entityType: string, subject?: string | null, headline?: string | null): string {
+  if (headline) {
+    return headline;
+  }
   if (STANDALONE[action]) {
     return STANDALONE[action];
   }
