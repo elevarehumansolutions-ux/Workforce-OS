@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+
 import { COLORS, buildBoxes } from "@/components/OrgChartPicker";
 import type { Box, PickerDepartment, PickerEmployee, PickerPosition } from "@/components/OrgChartPicker";
 
@@ -20,6 +22,8 @@ interface OrgChartViewProps {
   onMovePerson?: (personId: string, roleId: string) => void;
   // departmentId is empty when the "Move" link was pressed, so the window asks for it.
   onMoveRole?: (roleId: string, departmentId: string) => void;
+  // The role that was just moved: it gets an outline and is scrolled into view.
+  highlightedRoleId?: string;
 }
 
 // What is being dragged is stored under one of these names.
@@ -28,6 +32,14 @@ const DRAGGED_ROLE = "application/x-role";
 
 export default function OrgChartView(props: OrgChartViewProps) {
   const roots = buildBoxes(props.positions);
+
+  // Runs after the chart is drawn, so the moved box already exists on the page.
+  const highlightedRoleId = props.highlightedRoleId;
+  useEffect(function () {
+    if (!highlightedRoleId) return;
+    const box = document.getElementById("role-box-" + highlightedRoleId);
+    if (box) box.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+  }, [highlightedRoleId]);
 
   const colorOfDepartment: Record<string, string> = {};
   const nameOfDepartment: Record<string, string> = {};
@@ -103,7 +115,11 @@ export default function OrgChartView(props: OrgChartViewProps) {
     const people = peopleByRole[p.id] || [];
     return (
       <div
-        className="inline-block w-52 rounded-xl border border-white/10 bg-[#0a0e1a] px-3 pb-3 pt-2.5 text-left shadow-lg"
+        id={"role-box-" + p.id}
+        className={
+          "inline-block w-52 rounded-xl border border-white/10 bg-[#0a0e1a] px-3 pb-3 pt-2.5 text-left shadow-lg" +
+          (props.highlightedRoleId === p.id ? " ring-2 ring-emerald-400" : "")
+        }
         style={{ borderTop: "3px solid " + color }}
         draggable={props.onMoveRole !== undefined}
         onDragStart={function (event) { event.dataTransfer.setData(DRAGGED_ROLE, p.id); }}

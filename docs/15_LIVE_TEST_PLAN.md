@@ -483,6 +483,11 @@ Deploy first (rebuild the api and frontend; no migration; hard refresh).
    reassignment reads "reassigned task T from A to B"; "Show what changed" lists lines such as "Role: A → B" with
    no long ids; deadlines show in your local time. The dashboard's Recent activity uses the same sentences.
 
+8. (to-do 85; rebuild the frontend first) As HR press "Move role" and choose a department: a "Reports to" list
+   appears with that department head's role chosen. Move it. A green message with **Undo** shows above the chart,
+   and the moved box sits under the new boss with a green outline. Press Undo: department, place and any
+   headship are as before.
+
 ## Stage 13: Attempt limits and backups (to-do 84)
 
 Deploy first (rebuild api and frontend; no migration).

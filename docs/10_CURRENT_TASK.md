@@ -1,7 +1,8 @@
 # Current Task
 
-**Next (2026-12-01):** agree `17_TRIAGE_AND_EARLY_WARNING_PLAN.md` ("To confirm before building"), then slice 0
-(login limits, backup check, rest of the live test), then slice 1 (suggested owners). The text below is older.
+**Next (2026-12-01):** finish slice 0 of `17_TRIAGE_AND_EARLY_WARNING_PLAN.md` (merge and live-test to-do 85,
+the remaining live tests, nightly backups when the server password is recovered), then **slice 1, suggested
+owners** (plan confirmed). The text below is older.
 
 **Live testing of the staging site, then fixing what it finds.** All twelve milestones that exist (M1 to M12) are
 built; M13 (billing) is not. Emmanuel walks the product stage by stage with `15_LIVE_TEST_PLAN.md` and reports
