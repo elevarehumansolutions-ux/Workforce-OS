@@ -8,6 +8,8 @@ import Modal from "@/components/Modal";
 import FormerHeadDialog from "@/components/FormerHeadDialog";
 import MovePersonDialog from "@/components/MovePersonDialog";
 import MoveRoleDialog from "@/components/MoveRoleDialog";
+import { undoRoleMove } from "@/lib/moveRole";
+import type { RoleMove } from "@/lib/moveRole";
 import { ACCESS_LEVELS, findFormerHead } from "@/lib/formerHead";
 import type { FormerHead } from "@/lib/formerHead";
 import { ApiError, apiFetch } from "@/lib/api";
@@ -75,6 +77,9 @@ export default function EmployeeChartPage() {
   const [movingPerson, setMovingPerson] = useState<{ personId: string; roleId: string } | null>(null);
   const [movingRole, setMovingRole] = useState<{ roleId: string; departmentId: string } | null>(null);
 
+  // The last role move, while it can still be undone. Any other action on the page clears it.
+  const [lastMove, setLastMove] = useState<RoleMove | null>(null);
+
   const data = state.data;
   const person = data ? data.employees.find(function (e) { return e.id === pickedId; }) : undefined;
   const position = person && data ? data.positions.find(function (p) { return p.id === person.position_id; }) : undefined;
@@ -87,6 +92,7 @@ export default function EmployeeChartPage() {
     setBusy(true);
     setError("");
     setMessage("");
+    setLastMove(null);
     try {
       await action();
       setMessage(done);
@@ -120,14 +126,23 @@ export default function EmployeeChartPage() {
     setPickedId("");
     setMessage("");
     setError("");
+    setLastMove(null);
     setMovingPerson({ personId: personId, roleId: roleId });
   }
 
+  async function undo(move: RoleMove) {
+    const undone = await run(function () { return undoRoleMove(move); }, "Undone: " + move.roleTitle + " is back where it was.");
+    // A failed undo may have got half way, so show the chart as it now is.
+    if (!undone) setReload(reload + 1);
+  }
+
   // Both move windows end here. A message means something moved, so the chart is loaded again.
-  function closeMove(done: string) {
+  function closeMove(done: string, moved?: RoleMove) {
     setMovingPerson(null);
     setMovingRole(null);
+    setError("");
     setMessage(done);
+    setLastMove(moved || null);
     // Reload even when cancelled: the person window may have created a role before failing.
     setReload(reload + 1);
   }
@@ -153,6 +168,24 @@ export default function EmployeeChartPage() {
             Click a person to see their details{data.canEdit ? " and change their access level or make them head of their department" : ""}.
           </p>
 
+          {/* Above the chart so it is seen. While a person's window is open the messages show inside it. */}
+          {!person && error ? <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p> : null}
+          {!person && message ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
+              <p>{message}</p>
+              {lastMove ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={function () { undo(lastMove); }}
+                  className="rounded-lg border border-emerald-400/50 px-4 py-1.5 text-xs font-semibold hover:bg-emerald-500/20 disabled:opacity-50"
+                >
+                  Undo
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="rounded-2xl border border-white/10 bg-[#0d1220]/80 p-5 shadow-xl">
             <OrgChartView
               positions={data.positions}
@@ -160,15 +193,12 @@ export default function EmployeeChartPage() {
               departments={data.departments}
               headIds={data.departments.map(function (d) { return d.head_employee_id || ""; }).filter(function (id) { return id !== ""; })}
               selectedPersonId={pickedId}
-              onSelectPerson={function (id) { setPickedId(id); setMessage(""); setError(""); }}
+              onSelectPerson={function (id) { setPickedId(id); setMessage(""); setError(""); setLastMove(null); }}
               onMovePerson={data.canEdit ? openMovePerson : undefined}
-              onMoveRole={data.canEdit ? function (roleId, departmentId) { setMessage(""); setMovingRole({ roleId: roleId, departmentId: departmentId }); } : undefined}
+              onMoveRole={data.canEdit ? function (roleId, departmentId) { setMessage(""); setLastMove(null); setMovingRole({ roleId: roleId, departmentId: departmentId }); } : undefined}
+              highlightedRoleId={lastMove ? lastMove.roleId : ""}
             />
           </div>
-
-          {/* While a person's window is open the messages show inside it, so they are never hidden behind it. */}
-          {!person && error ? <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p> : null}
-          {!person && message ? <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{message}</p> : null}
 
           {movingPerson ? (
             <MovePersonDialog employeeId={movingPerson.personId} startRoleId={movingPerson.roleId} onClose={closeMove} />
@@ -177,6 +207,7 @@ export default function EmployeeChartPage() {
           {movingRole && roleBeingMoved ? (
             <MoveRoleDialog
               role={roleBeingMoved}
+              roles={data.positions}
               departments={data.departments}
               employees={data.employees}
               startDepartmentId={movingRole.departmentId}

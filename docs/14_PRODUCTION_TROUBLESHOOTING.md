@@ -642,7 +642,18 @@ sh backend/scripts/backup/check_restore.sh "$(ls ~/backups/elevare_*.dump | tail
 - Good: two similar tables of counts and `RESTORE OK`. Bad: an error from `pg_restore`, or counts of 0 where the
   live table has rows.
 
-**Run it every night**
+**Run it every night.** First make sure the scheduler itself is running (on 2026-12-01 it was `inactive`):
+```bash
+systemctl is-active cron                          # should print: active
+sudo systemctl enable --now cron                  # start it now, and after every reboot
+systemctl status cron --no-pager | head -5        # look for "active (running)" and "enabled"
+```
+- `is-active` only asks. `enable` means "start at boot", `--now` also starts it immediately; `sudo` because it is a
+  system service. `--no-pager` prints straight out; `head -5` keeps the first five lines.
+- **Rule to remember:** a saved crontab line does nothing if cron is not running, and nothing says so. Check the
+  service, then check the log the next day.
+
+Then:
 ```bash
 crontab -e
 ```
@@ -675,6 +686,16 @@ there are none. In the api log, `Rate limit reached` shows which action; `Rate l
 unreachable and requests were let through.
 
 ## Incident log
+
+### 2026-12-01: the server's scheduler was switched off
+- **Symptom:** none; found while setting up the nightly backup. `systemctl is-active cron` printed `inactive`.
+- **Cause:** not established; the cron service was not running on the VPS (nothing had needed it before).
+- **How it was found:** checking the service before trusting a crontab line.
+- **Why it was missed:** the app's own schedules run in Celery Beat, so nothing depended on cron.
+- **Fix:** `sudo systemctl enable --now cron`. **Not run yet** (2026-12-01): the `sudo` password for `deploy`
+  was not to hand. Until then there is no nightly backup; run `backup_db.sh` by hand (section 15, no `sudo`
+  needed), at least before every deploy.
+- **Rule:** after scheduling anything, check the scheduler is active, then check the log after the first run.
 
 ### 2026-11-18: the helper's `unfreeze` did nothing, so a re-opened quarter was still frozen (found by Emmanuel)
 
