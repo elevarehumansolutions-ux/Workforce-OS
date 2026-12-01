@@ -12,11 +12,19 @@ interface AuditRow {
   actor_user_id: string | null;
   actor_name?: string | null;
   subject?: string | null;
+  headline?: string | null;
   action: string;
   entity_type: string;
   entity_id: string | null;
-  changes: { old?: unknown; new?: unknown } | null;
+  // The changes in words, from the server. ``before`` is null for something newly set.
+  details: { label: string; before: string | null; after: string; is_time: boolean }[];
   created_at: string;
+}
+
+// Times arrive as stored and are shown in the reader's own timezone; "None" is left as it is.
+function shown(text: string, isTime: boolean): string {
+  if (!isTime || text === "None") return text;
+  return formatDateTime(text);
 }
 
 interface AuditPage {
@@ -154,19 +162,32 @@ export default function AuditLogSection(props: SectionProps) {
           {total !== null ? <p className="mt-6 text-xs text-gray-500">{total} entries</p> : null}
           <ul className="mt-3 divide-y divide-white/5 rounded-xl border border-white/10">
             {rows.map(function (r) {
-              const hasChanges = r.changes !== null && (r.changes.old !== undefined || r.changes.new !== undefined);
               return (
                 <li key={r.id} className="px-4 py-3 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-gray-200">
-                      <span className="font-medium text-white">{actor(r)}</span> {describeActivity(r.action, r.entity_type, r.subject)}
+                      <span className="font-medium text-white">{actor(r)}</span> {describeActivity(r.action, r.entity_type, r.subject, r.headline)}
                     </p>
                     <span className="text-xs text-gray-500">{formatDateTime(r.created_at)}</span>
                   </div>
-                  {hasChanges ? (
+                  {r.details.length > 0 ? (
                     <details className="mt-2">
                       <summary className="cursor-pointer text-xs text-indigo-400">Show what changed</summary>
-                      <pre className="mt-2 overflow-x-auto rounded-lg bg-[#0a0e1a] p-3 text-xs text-gray-300">{JSON.stringify(r.changes, null, 2)}</pre>
+                      <dl className="mt-2 space-y-1.5 rounded-lg bg-[#0a0e1a] p-3 text-xs">
+                        {r.details.map(function (line, index) {
+                          return (
+                            <div key={index} className="flex flex-wrap gap-x-2">
+                              <dt className="font-medium text-gray-400">{line.label}:</dt>
+                              <dd className="break-words text-gray-200">
+                                {line.before !== null ? (
+                                  <span className="text-gray-500">{shown(line.before, line.is_time)} → </span>
+                                ) : null}
+                                {shown(line.after, line.is_time)}
+                              </dd>
+                            </div>
+                          );
+                        })}
+                      </dl>
                     </details>
                   ) : null}
                 </li>

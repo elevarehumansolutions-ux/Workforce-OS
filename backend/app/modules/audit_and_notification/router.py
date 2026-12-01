@@ -10,7 +10,14 @@ from app.core.dependencies import get_db, get_current_membership, require_org_ro
 from app.core.schemas import CursorPaginationMeta, CursorPaginationResponse
 from app.modules.tenancy_identity.models import Membership
 from .enums import NotificationCategory
-from .schemas import AuditLogResponse, MarkAllReadResponse, NotificationResponse, ReadByLinkRequest, UnreadCountResponse
+from .schemas import (
+    AuditChangeLine,
+    AuditLogResponse,
+    MarkAllReadResponse,
+    NotificationResponse,
+    ReadByLinkRequest,
+    UnreadCountResponse,
+)
 from .service import AuditService, NotificationService
 
 router = APIRouter()
@@ -53,11 +60,14 @@ async def list_audit_log(
     )
     names = await service.get_actor_names(caller.organization_id, result["items"])
     subjects = await service.get_subject_labels(result["items"])
+    readable = await service.get_readable_changes(caller.organization_id, result["items"], subjects)
     data = []
     for item in result["items"]:
         row = AuditLogResponse.model_validate(item)
         row.actor_name = names.get(item.actor_user_id)
         row.subject = subjects.get(item.id)
+        row.headline, lines = readable[item.id]
+        row.details = [AuditChangeLine(**line) for line in lines]
         data.append(row)
     return CursorPaginationResponse(
         message="OK",

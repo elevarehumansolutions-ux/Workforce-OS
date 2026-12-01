@@ -479,6 +479,9 @@ Deploy first (rebuild the api and frontend; no migration; hard refresh).
 5. Employees > Org chart: drag a person's name onto a role in another department; the same window opens with that
    role chosen. Drag a role box onto a department name at the top; confirm. The role and its people move.
 6. Press "Move role" and "Move to another role" (the phone way). As a manager: no drag, no move buttons.
+7. (to-do 82) Settings > Audit Log. Old and new entries: a move reads "moved employee X to Role (Department)"; a
+   reassignment reads "reassigned task T from A to B"; "Show what changed" lists lines such as "Role: A → B" with
+   no long ids; deadlines show in your local time. The dashboard's Recent activity uses the same sentences.
 
 ## What to send me after each stage
 
