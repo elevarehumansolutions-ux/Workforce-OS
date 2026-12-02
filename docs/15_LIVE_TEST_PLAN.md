@@ -383,7 +383,8 @@ what is described, and send what you saw.
     your details, change password, sign out.
 15. (10) Make the browser window narrow (or use a phone). Expect a top bar with a ☰ button that opens the
     menu. Walk every screen at that width and write down each one that breaks (tables, org chart, wizard,
-    KPI forms): each becomes its own to-do. This is the one item that is not finished: it needs your eyes.
+    KPI forms): each becomes its own to-do. **DROPPED 2026-12-02 (Emmanuel): the product is a desktop
+    application, so a phone layout is not tested or built.** The top bar with ☰ stays as it is.
 
 **D2. The people flow (added 2026-11-13; use plus-address emails you can read)**
 17. (16) Open the dashboard's Recent activity and Settings > Audit Log after adding an employee and sending an
@@ -497,6 +498,29 @@ Deploy first (rebuild api and frontend; no migration).
 2. Sign in normally and use the app: nothing else changed.
 3. On the server: take a backup and run the restore check (`14_PRODUCTION_TROUBLESHOOTING.md` section 15); add the
    cron line; next morning check the log; copy one backup to your laptop.
+
+## Stage 14: Suggested owners (to-dos 86 and 87)
+
+Deploy first: **take a manual backup, then `alembic upgrade head`** (reaches `a6d2f81c5b39`), rebuild api and
+frontend. Use a company with a department that has at least three people with active accounts, one of them
+clocked in, and one KPI. Sign in as that department's head or HR.
+
+1. Tasks > "Needs an owner" > press Assign on a task of that department. A "Suggested owners" box appears above the
+   person list with up to three cards. Each card shows the name, position, "Department head" if it is the head,
+   "Clocked in since 09:12" (your local time) or "Not clocked in", and short reasons such as "2 open tasks" or
+   "Finished 3 similar tasks recently".
+2. Click the second card. Nothing is assigned yet; the "Assign to" list now shows that person and the card is
+   highlighted. Press Assign: the task moves to that person and they are notified.
+3. Assign task form: choose a department. The box appears under the goal and deadline fields. Choose a KPI: the
+   cards may change order. Click a card, create the task. It opens assigned to that person.
+4. Give one person many open tasks (or leave one overdue) and look again: they drop down the list and their card
+   says why. Someone clocked out ranks below someone clocked in with a similar load.
+5. A department with nobody who has an account shows "No one in this department can be suggested yet" and the
+   normal list still works.
+6. As an employee or the manager of another department the box is not offered or says it could not load;
+   assigning by hand still works either way.
+7. (Server) After step 2 one row exists in `triage_choices` with `rank_of_chosen` 2.
+   Not built yet: suggestions for the extra departments of a shared task, and leave or skill information.
 
 ## What to send me after each stage
 

@@ -24,7 +24,8 @@ from tests.tasks.test_tasks_router import (
     _world,
 )
 
-NEW_DUE = "2099-01-01T10:00:00+00:00"
+# Different from DUE (2099-01-01, in test_tasks_router.py), so a reassignment visibly changes the deadline.
+NEW_DUE = "2099-06-01T10:00:00+00:00"
 
 
 def _titles(resp) -> list[str]:
@@ -145,15 +146,15 @@ async def test_reassigning_gives_the_new_person_a_fresh_deadline(client, monkeyp
     assert resp.status_code == 200
     body = resp.json()
     assert body["assigned_to_employee_id"] == w.bola.employee_id
-    assert body["due_at"].startswith("2099-01-01") and body["status"] == "open"
+    assert body["due_at"].startswith("2099-06-01") and body["status"] == "open"
     assert "New task: Fix route" in _titles(await client.get(NOTIFICATIONS, headers=w.bola.h))
     assert "Task reassigned: Fix route" in _titles(await client.get(NOTIFICATIONS, headers=w.chidi.h))
     audit = await client.get(AUDIT, params={"entity_type": "task", "entity_id": tid}, headers=w.hr)
     entry = next(e for e in audit.json()["data"] if e["action"] == "reassign")
     assert entry["changes"]["old"]["assigned_to_employee_id"] == w.chidi.employee_id
-    assert entry["changes"]["old"]["due_at"].startswith("2026-12-01")
+    assert entry["changes"]["old"]["due_at"].startswith("2099-01-01")
     assert entry["changes"]["new"]["assigned_to_employee_id"] == w.bola.employee_id
-    assert entry["changes"]["new"]["due_at"].startswith("2099-01-01")
+    assert entry["changes"]["new"]["due_at"].startswith("2099-06-01")
 
 
 @pytest.mark.asyncio

@@ -566,6 +566,21 @@ CREATE TABLE task_blocks (
 - **`default_assignee_employee_id` on the step is only a pre-fill.** The actual task's `assigned_to_employee_id` is what's authoritative at runtime, someone can override the default per instance without touching the template. A step with no default (like Operations' orientation step in the walkthrough) creates its task unassigned, and a manager assigns it manually once it appears in the department queue.
 - **No branching or parallel steps, on purpose.** `step_order` is a plain linear sequence. Conditional or parallel workflow steps are a real feature in mature tools (Jira, Salesforce Flow), but nothing discussed so far calls for it, this is a deliberate MVP simplification, not an oversight, worth revisiting if a customer's actual process turns out to branch.
 
+### `triage_choices` (added 2026-12-02, migration `a6d2f81c5b39`, RLS `tenant_isolation`)
+
+Which suggested owner a manager took, so the ranking can be judged after a few weeks (`18_SUGGESTED_OWNERS_DESIGN.md`). Suggestions themselves are never stored; one row is saved per assignment made while suggestions were shown. Written by `POST /triage/choices` only after the task really is held by that person.
+
+| Column | Meaning |
+|---|---|
+| `organization_id` | owner company (indexed) |
+| `task_id` | the task that was assigned (FK `tasks`) |
+| `chosen_by_user_id` | the manager or HR who assigned it (FK `users`) |
+| `chosen_employee_id` | who got it (FK `employees`) |
+| `shown_employee_ids` | JSONB list of the employee ids suggested, best first, at most three (ids as text; not foreign keys) |
+| `rank_of_chosen` | 1, 2 or 3 when the chosen person was among those shown; NULL = someone else. CHECK between 1 and 3 |
+
+The company purge erases these rows before the tasks and employees they point to (it reads the order from the foreign keys; tested in `tests/triage/test_purge.py`).
+
 ## Cluster 7: Attendance
 
 ```sql

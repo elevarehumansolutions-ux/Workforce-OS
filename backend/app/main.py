@@ -37,6 +37,7 @@ from app.modules.workflow.listeners import register_listeners as register_workfl
 from app.modules.scoring.listeners import register_listeners as register_scoring_listeners
 from app.modules.scoring.router import router as scoring_router
 from app.modules.workflow.router import router as workflow_router
+from app.modules.triage.router import router as triage_router
 
 # Initialise Sentry before anything else
 # if settings.sentry_dsn:
@@ -192,6 +193,7 @@ app.include_router(blueprint_router, prefix="/api/v1", tags=["blueprint"])
 app.include_router(attendance_router, prefix="/api/v1", tags=["attendance"])
 app.include_router(tasks_router, prefix="/api/v1", tags=["tasks"])
 app.include_router(workflow_router, prefix="/api/v1", tags=["workflow"])
+app.include_router(triage_router, prefix="/api/v1", tags=["triage"])
 
 # Let the Workflow module hear about completed and cancelled tasks (it creates
 # the next step's task). Tasks are only completed or cancelled through the API

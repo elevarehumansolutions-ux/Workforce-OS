@@ -77,6 +77,24 @@ Built directly on `02_SYSTEM_DESIGN.md` (module ownership) and `04_DATABASE.md` 
 
 **Not yet built:** `GET /billing/history`. Designed (see `04_DATABASE.md`) but not mounted in the code — calling it 404s. Its own backend milestone isn't scheduled yet as of this audit.
 
+## Triage: suggested owners (added 2026-12-02, built, no screen uses it yet)
+
+`GET /triage/suggestions?department_id=&kpi_id=&workflow_step_id=&task_id=`: up to three people best placed to take a task, best first. **Read-only: nothing is assigned or saved.** `department_id` is required; the others are optional. Allowed for `hr_administrator`, the named head of that department, and a `manager` who works in that department; everyone else (employee, a manager of another department, executive) gets **403** `PERMISSION_DENIED`. **404** (`DEPARTMENT_NOT_FOUND`, `KPI_NOT_FOUND`, `WORKFLOW_STEP_NOT_FOUND`, `TASK_NOT_FOUND`) for an unknown id, another company's id, or a `task_id` that belongs to a different department; **422** without `department_id`. With `task_id`, that task's current owner is left out.
+
+Answer: `{"suggestions": [{employee_id, name, position_title, is_department_head, clocked_in, clocked_in_at (null when not clocked in), reasons: [sentence, ...]}], "notes": [sentence, ...]}`. No score is returned. `notes` are sentences about the whole list (nobody eligible, only one person, nobody clocked in yet, no KPI or step so experience is not counted, no history yet) and may be empty. Who is listed: active employees of that department with an active login. Ranking and wording: `18_SUGGESTED_OWNERS_DESIGN.md`.
+
+`POST /triage/choices` body `{task_id, shown: [employee ids, best first, at most 3], chosen_employee_id}` answers `{"rank_of_chosen": 1|2|3|null}` (null = the manager picked someone who was not suggested, or nothing was shown). The screen calls it **after** a successful assign and ignores an error from it: it never blocks an assignment. The server works out the rank itself. Same permission as the suggestions, checked against the task's own department (**403** `PERMISSION_DENIED`); **404** `TASK_NOT_FOUND` (also for another company's task); **422** when the task is not currently assigned to `chosen_employee_id` (nothing is saved) or more than three ids were shown. Saves one row in `triage_choices` (`04_DATABASE.md`).
+
+**Screens that use these** (`frontend/src/lib/triage.ts`, `components/SuggestedOwners.tsx`): "Needs an owner" Assign
+(`components/AssignInline.tsx`, sends the task's department, KPI, workflow step and id) and the Assign task form
+(`app/tasks/assign-task/page.tsx`, sends department and KPI; shown only when the caller may pick the person). A card
+click only fills the person; the manager still presses Assign, then the screen calls `POST /triage/choices` without
+waiting and ignores its result. Handled responses: any failure of the suggestions call shows "Couldn't load
+suggestions. You can still choose anyone below." (no per-code message, it is only help); an empty list shows "No one
+in this department can be suggested yet (they need an active account)." `clocked_in_at` is shown in the viewer's
+local time. **Not provided by the backend yet:** leave, skills, and suggestions for the extra departments of a shared task
+(those rows are chosen by hand and no choice is recorded for them).
+
 ## Org Structure
 
 Mutations (`POST`/`PATCH`/`DELETE`, including offboard/reinstate) restricted to `hr_administrator`; `GET` (list and by-id) open to any authenticated org member.
