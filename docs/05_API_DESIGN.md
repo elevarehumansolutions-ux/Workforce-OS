@@ -85,6 +85,16 @@ Answer: `{"suggestions": [{employee_id, name, position_title, is_department_head
 
 `POST /triage/choices` body `{task_id, shown: [employee ids, best first, at most 3], chosen_employee_id}` answers `{"rank_of_chosen": 1|2|3|null}` (null = the manager picked someone who was not suggested, or nothing was shown). The screen calls it **after** a successful assign and ignores an error from it: it never blocks an assignment. The server works out the rank itself. Same permission as the suggestions, checked against the task's own department (**403** `PERMISSION_DENIED`); **404** `TASK_NOT_FOUND` (also for another company's task); **422** when the task is not currently assigned to `chosen_employee_id` (nothing is saved) or more than three ids were shown. Saves one row in `triage_choices` (`04_DATABASE.md`).
 
+**Screens that use these** (`frontend/src/lib/triage.ts`, `components/SuggestedOwners.tsx`): "Needs an owner" Assign
+(`components/AssignInline.tsx`, sends the task's department, KPI, workflow step and id) and the Assign task form
+(`app/tasks/assign-task/page.tsx`, sends department and KPI; shown only when the caller may pick the person). A card
+click only fills the person; the manager still presses Assign, then the screen calls `POST /triage/choices` without
+waiting and ignores its result. Handled responses: any failure of the suggestions call shows "Couldn't load
+suggestions. You can still choose anyone below." (no per-code message, it is only help); an empty list shows "No one
+in this department can be suggested yet (they need an active account)." `clocked_in_at` is shown in the viewer's
+local time. **Not provided by the backend yet:** leave, skills, and suggestions for the extra departments of a shared task
+(those rows are chosen by hand and no choice is recorded for them).
+
 ## Org Structure
 
 Mutations (`POST`/`PATCH`/`DELETE`, including offboard/reinstate) restricted to `hr_administrator`; `GET` (list and by-id) open to any authenticated org member.

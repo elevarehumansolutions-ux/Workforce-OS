@@ -1505,6 +1505,11 @@ Raised by Emmanuel: the "Switch company" entry hid itself for one company, so a 
 **Raised by Emmanuel.** Suggest who should get a task (when it has no owner, while a manager creates one, and when work is stuck), assign simple work automatically, plus early warning on cases likely to be late, one-person risk and a morning briefing. This widens scope: `06_AI_DESIGN.md` placed workload analysis in a later phase.
 **Proposed, to confirm:** rules rather than an AI model first (instant, free, explainable); reasons always shown; a person declares what is simple, off by default; nothing moves without approval except that declared work. Plan: `17_TRIAGE_AND_EARLY_WARNING_PLAN.md`.
 
+## 2026-12-02 — Suggested owners: how the screens behave (BUILT, to-do 86; design in `18_SUGGESTED_OWNERS_DESIGN.md`)
+**Decision:** a "Suggested owners" box (up to three cards, with reasons) sits above the person list on "Needs an owner" and on the Assign task form. Clicking a card only fills the person; the manager still presses Assign. The choice is recorded after a successful assign and a failure of that note is ignored. If suggestions cannot load, the box says so and the normal list still works.
+**Why:** the manager keeps the decision (and the responsibility); the suggestion saves the search. Recording what was shown against what was chosen is the data later slices need to check whether the ranking is any good.
+**Rejected:** auto-assigning the top suggestion (takes the decision away from the manager); blocking the assignment if the note cannot be saved (bookkeeping must not stop real work); suggestions for the extra departments of a shared task (kept out of the first version; those are chosen by hand). **Revisit if:** managers ignore the box, or ask for the extra-department rows.
+
 ## 2026-12-02 — Desktop first: no phone-width testing or fixes (DECIDED)
 **Decision:** The product is meant to become a Windows desktop application, so it is tested and built for a desktop-sized window. Stage 11 step 15 (the phone walkthrough) is dropped. Screens are not reworked for phones; the ☰ top bar that already exists stays.
 **Why:** Emmanuel: it is an ERP that will be turned into a Windows application, so a phone layout does not matter.

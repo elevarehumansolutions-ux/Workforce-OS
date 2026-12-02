@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import SuggestedOwners from "@/components/SuggestedOwners";
+import { recordChoice } from "@/lib/triage";
+import type { SuggestedOwner } from "@/lib/triage";
 import DeadlineField from "@/components/DeadlineField";
 import DeadlineHint from "@/components/DeadlineHint";
 import DeadlineQuickPicks from "@/components/DeadlineQuickPicks";
@@ -24,6 +27,8 @@ export default function AssignInline({ task, ctx, onAssigned }: AssignInlineProp
   const [dueLocal, setDueLocal] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // The suggestions on screen, kept in a ref because they are only read when Assign is pressed.
+  const shownRef = useRef<SuggestedOwner[]>([]);
 
   // "Now" is read once when the row appears (reading the clock while rendering is not allowed).
   const [openedAt] = useState(function () {
@@ -53,6 +58,8 @@ export default function AssignInline({ task, ctx, onAssigned }: AssignInlineProp
         method: "POST",
         body: { assigned_to_employee_id: personId, due_at: dueIso },
       });
+      // Not awaited: the assignment is done, and a failure of this note must not slow or break it.
+      recordChoice(task.id, shownRef.current, personId);
       onAssigned();
     } catch (err) {
       setError(errorMessage(err, "Couldn't assign this task. Check your connection and try again."));
@@ -65,6 +72,19 @@ export default function AssignInline({ task, ctx, onAssigned }: AssignInlineProp
 
   return (
     <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-white/10 pt-3">
+      <SuggestedOwners
+        query={{
+          departmentId: task.department_id,
+          kpiId: task.kpi_id ? task.kpi_id : "",
+          workflowStepId: task.workflow_step_id ? task.workflow_step_id : "",
+          taskId: task.id,
+        }}
+        selectedId={personId}
+        onPick={setPersonId}
+        onShown={function (shown) {
+          shownRef.current = shown;
+        }}
+      />
       <div className="min-w-[14rem] flex-1">
         <label className="mb-1 block text-xs text-gray-500">Assign to</label>
         <PersonSelect

@@ -10,6 +10,9 @@ import Modal from "@/components/Modal";
 import DeadlineHint from "@/components/DeadlineHint";
 import DeadlineQuickPicks from "@/components/DeadlineQuickPicks";
 import PersonSelect from "@/components/PersonSelect";
+import SuggestedOwners from "@/components/SuggestedOwners";
+import { recordChoice } from "@/lib/triage";
+import type { SuggestedOwner } from "@/lib/triage";
 import {
   peopleOfDepartment,
   canCreateTasks,
@@ -39,6 +42,8 @@ export default function AssignTaskPage() {
   const [dueLocal, setDueLocal] = useState("");
   const [kpiId, setKpiId] = useState("");
   const [assigneeId, setAssigneeId] = useState("");
+  // The suggestions on screen, read when the task is created so the choice can be recorded.
+  const shownRef = useRef<SuggestedOwner[]>([]);
   // Other departments that get the same task (each its own copy, finished on its own).
   const [extras, setExtras] = useState<{ department_id: string; assignee: string }[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -148,6 +153,10 @@ export default function AssignTaskPage() {
     setSubmitting(true);
     try {
       const created = await apiFetch<Task>("/tasks", { method: "POST", body: body });
+      // Only when a person was named by hand or from the suggestions (not for "leave unassigned").
+      if (pickerAllowed && assigneeId) {
+        recordChoice(created.id, shownRef.current, assigneeId);
+      }
       if (addAnotherRef.current) {
         // Keep the department, goal and deadline (a head usually hands out several similar tasks);
         // clear what is different each time.
@@ -334,6 +343,16 @@ export default function AssignTaskPage() {
           {departmentId ? (
             pickerAllowed ? (
               <div>
+                <div className="mb-3">
+                  <SuggestedOwners
+                    query={{ departmentId: departmentId, kpiId: kpiId, workflowStepId: "", taskId: "" }}
+                    selectedId={assigneeId}
+                    onPick={setAssigneeId}
+                    onShown={function (shown) {
+                      shownRef.current = shown;
+                    }}
+                  />
+                </div>
                 <label htmlFor="assignee" className="mb-2 block text-sm font-medium text-gray-200">
                   Assign to
                 </label>

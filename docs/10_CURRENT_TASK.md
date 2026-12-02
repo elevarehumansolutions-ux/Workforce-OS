@@ -1,6 +1,9 @@
 # Current Task
 
-**Now (2026-12-02): slice 1 design written, awaiting Emmanuel's review: `18_SUGGESTED_OWNERS_DESIGN.md`.** Nothing built.
+**Now (2026-12-02): slice 1 (suggested owners) is fully built on branch `suggested-owners`, backend and screens, awaiting merge.**
+Deploy: manual backup, `alembic upgrade head` (reaches `a6d2f81c5b39`), rebuild api and frontend. Then live-test
+`15_LIVE_TEST_PLAN.md` Stage 14. After that: the remaining live tests, nightly backups (needs the server password),
+then slice 2 of `17_TRIAGE_AND_EARLY_WARNING_PLAN.md`. Design: `18_SUGGESTED_OWNERS_DESIGN.md`.
 **Earlier (2026-12-01):** finish slice 0 of `17_TRIAGE_AND_EARLY_WARNING_PLAN.md` (merge and live-test to-do 85,
 the remaining live tests, nightly backups when the server password is recovered), then **slice 1, suggested
 owners** (plan confirmed). The text below is older.
