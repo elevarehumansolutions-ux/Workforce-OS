@@ -1,6 +1,7 @@
 # Current Task
 
-**Next (2026-12-01):** finish slice 0 of `17_TRIAGE_AND_EARLY_WARNING_PLAN.md` (merge and live-test to-do 85,
+**Now (2026-12-02): slice 1 design written, awaiting Emmanuel's review: `18_SUGGESTED_OWNERS_DESIGN.md`.** Nothing built.
+**Earlier (2026-12-01):** finish slice 0 of `17_TRIAGE_AND_EARLY_WARNING_PLAN.md` (merge and live-test to-do 85,
 the remaining live tests, nightly backups when the server password is recovered), then **slice 1, suggested
 owners** (plan confirmed). The text below is older.
 

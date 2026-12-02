@@ -383,7 +383,8 @@ what is described, and send what you saw.
     your details, change password, sign out.
 15. (10) Make the browser window narrow (or use a phone). Expect a top bar with a ☰ button that opens the
     menu. Walk every screen at that width and write down each one that breaks (tables, org chart, wizard,
-    KPI forms): each becomes its own to-do. This is the one item that is not finished: it needs your eyes.
+    KPI forms): each becomes its own to-do. **DROPPED 2026-12-02 (Emmanuel): the product is a desktop
+    application, so a phone layout is not tested or built.** The top bar with ☰ stays as it is.
 
 **D2. The people flow (added 2026-11-13; use plus-address emails you can read)**
 17. (16) Open the dashboard's Recent activity and Settings > Audit Log after adding an employee and sending an

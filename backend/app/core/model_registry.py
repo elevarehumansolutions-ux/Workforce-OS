@@ -57,6 +57,7 @@ from app.modules.workflow.models import (
     WorkflowInstance,
 )
 from app.modules.blueprint.models import BlueprintItem
+from app.modules.triage.models import TriageChoice
 from app.modules.scoring.models import (
     EmployeeKPIScore,
     DepartmentScore,
@@ -92,6 +93,7 @@ __all__ = [
     "WorkflowStep",
     "WorkflowInstance",
     "BlueprintItem",
+    "TriageChoice",
     "EmployeeKPIScore",
     "DepartmentScore",
     "ExecutiveSummary",

@@ -26,7 +26,9 @@ NOTIFICATIONS = "/api/v1/notifications"
 AUDIT = "/api/v1/audit-log"
 AUTH = "/api/v1/auth"
 KPIS = "/api/v1/kpis"
-DUE = "2026-12-01T10:00:00+00:00"
+# Far in the future on purpose: a task cannot be saved with a deadline that has passed, so a date that is "next
+# week" today would make these tests fail one day.
+DUE = "2099-01-01T10:00:00+00:00"
 
 
 def _auth_header(access_token: str) -> dict:
@@ -211,21 +213,21 @@ async def test_who_can_edit_a_task_and_what_cannot_be_edited(client, monkeypatch
     assignee = await client.patch(url, json={"title": "Mine now"}, headers=w.chidi.h)
     other_manager = await client.patch(url, json={"title": "Dana's"}, headers=w.dana.h)   # sees it, doesn't manage it
     head = await client.patch(url, json={"title": "Renamed by the head"}, headers=w.tunde.h)
-    moved = await client.patch(url, json={"due_at": "2026-12-05T10:00:00+00:00"}, headers=w.hr)
+    moved = await client.patch(url, json={"due_at": "2099-02-05T10:00:00+00:00"}, headers=w.hr)
     status_attempt = await client.patch(url, json={"status": "completed"}, headers=w.hr)
     assignee_attempt = await client.patch(url, json={"assigned_to_employee_id": w.bola.employee_id}, headers=w.hr)
     empty = await client.patch(url, json={}, headers=w.hr)
-    naive = await client.patch(url, json={"due_at": "2026-12-05T10:00:00"}, headers=w.hr)
+    naive = await client.patch(url, json={"due_at": "2099-02-05T10:00:00"}, headers=w.hr)
     null_title = await client.patch(url, json={"title": None}, headers=w.hr)
 
     assert assignee.status_code == other_manager.status_code == 403
     assert head.status_code == 200 and head.json()["title"] == "Renamed by the head"
-    assert moved.status_code == 200 and moved.json()["due_at"].startswith("2026-12-05")
+    assert moved.status_code == 200 and moved.json()["due_at"].startswith("2099-02-05")
     for rejected in (status_attempt, assignee_attempt, empty, naive, null_title):
         assert rejected.status_code == 422
     audit = await client.get(AUDIT, params={"entity_type": "task", "entity_id": tid}, headers=w.hr)
     changes = [e["changes"] for e in audit.json()["data"] if e["action"] == "update"]
-    assert any(c["old"].get("due_at", "").startswith("2026-12-01") and c["new"]["due_at"].startswith("2026-12-05")
+    assert any(c["old"].get("due_at", "").startswith("2099-01-01") and c["new"]["due_at"].startswith("2099-02-05")
                for c in changes)
 
 

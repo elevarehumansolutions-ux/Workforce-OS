@@ -1505,6 +1505,11 @@ Raised by Emmanuel: the "Switch company" entry hid itself for one company, so a 
 **Raised by Emmanuel.** Suggest who should get a task (when it has no owner, while a manager creates one, and when work is stuck), assign simple work automatically, plus early warning on cases likely to be late, one-person risk and a morning briefing. This widens scope: `06_AI_DESIGN.md` placed workload analysis in a later phase.
 **Proposed, to confirm:** rules rather than an AI model first (instant, free, explainable); reasons always shown; a person declares what is simple, off by default; nothing moves without approval except that declared work. Plan: `17_TRIAGE_AND_EARLY_WARNING_PLAN.md`.
 
+## 2026-12-02 — Desktop first: no phone-width testing or fixes (DECIDED)
+**Decision:** The product is meant to become a Windows desktop application, so it is tested and built for a desktop-sized window. Stage 11 step 15 (the phone walkthrough) is dropped. Screens are not reworked for phones; the ☰ top bar that already exists stays.
+**Why:** Emmanuel: it is an ERP that will be turned into a Windows application, so a phone layout does not matter.
+**Rejected:** a phone-friendly layout for every screen (a lot of work for a view nobody will use). **Revisit if:** a phone or tablet version is ever wanted; the stage 12 phone-way buttons ("Move role", "Move to another role") stay because they are also the normal click path.
+
 ## 2026-12-01 — Moving a role shows on the chart and can be undone (BUILT, to-do 85)
 **Decision:** The Move role window also asks who the role reports to, pre-selecting the new department head's role (else keeping the current boss). After a move the box is outlined and an Undo button restores department, reporting line and headship. Frontend only.
 **Why:** The chart is laid out by reporting line, so a department change alone looked like nothing had happened, with no visible way back.
