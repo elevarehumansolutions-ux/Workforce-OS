@@ -12,6 +12,8 @@ import DepartmentDialog from "@/components/DepartmentDialog";
 import DeleteDepartmentDialog from "@/components/DeleteDepartmentDialog";
 import { addDepartment, removeDepartment, restoreDepartment, saveDepartment, setDepartmentHead } from "@/lib/departments";
 import type { DepartmentFields } from "@/lib/departments";
+import { removeDepartmentAndAttached } from "@/lib/removal";
+import type { DepartmentChoices } from "@/lib/removal";
 import { useUndoHistory } from "@/lib/useUndoHistory";
 
 import NotificationBell from "@/components/NotificationBell";
@@ -134,6 +136,8 @@ export default function OrganizationStructurePage() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Department | null>(null);
   const [deleting, setDeleting] = useState<Department | null>(null);
+  // Raised when a department delete changed roles, to reload the roles editor.
+  const [rolesVersion, setRolesVersion] = useState(0);
 
   useEffect(function () {
     let cancelled = false;
@@ -180,6 +184,17 @@ export default function OrganizationStructurePage() {
     }
   }
 
+  // Reloads the roles, and rebuilds the roles editor below (it keeps its own copy of the list).
+  async function refreshPositionsList() {
+    try {
+      const list = await fetchAllPages<Position>("/positions");
+      setPositions(list);
+      setRolesVersion(function (version) { return version + 1; });
+    } catch {
+      // Keep what is on screen.
+    }
+  }
+
   // After Undo or Redo the screen is reloaded, and messages about the earlier action are cleared.
   async function reloadAfterHistory() {
     setNotice("");
@@ -217,15 +232,18 @@ export default function OrganizationStructurePage() {
     setNotice(fields.name + " was saved.");
   }
 
-  async function deleteDepartment(department: Department) {
-    await removeDepartment(department.id);
+  async function deleteDepartment(department: Department, choices: DepartmentChoices, attached: boolean) {
+    await removeDepartmentAndAttached(department.id, choices);
     history.record({
-      label: "delete " + department.name,
+      // When other things were affected, the button says that Undo does not bring those back.
+      label: "delete " + department.name + (attached ? " (only the department comes back)" : ""),
       undo: function () { return restoreDepartment(department.id); },
       redo: function () { return removeDepartment(department.id); },
     });
     setDeleting(null);
     await refreshDepartments();
+    await refreshEmployees();
+    await refreshPositionsList();
     setNotice(department.name + " was deleted.");
   }
 
@@ -511,7 +529,15 @@ export default function OrganizationStructurePage() {
               </div>
 
               {canEdit ? (
-                <PositionsEditor departments={departments} people={employees} />
+                <PositionsEditor
+                  key={rolesVersion}
+                  departments={departments}
+                  people={employees}
+                  onChanged={function () {
+                    refreshEmployees();
+                    refreshDepartments();
+                  }}
+                />
               ) : (
                 <p className="text-sm text-gray-400">The chart of roles is managed by HR administrators.</p>
               )}
@@ -534,8 +560,10 @@ export default function OrganizationStructurePage() {
               ) : null}
               {deleting ? (
                 <DeleteDepartmentDialog
+                  departmentId={deleting.id}
                   name={deleting.name}
-                  onDelete={function () { return deleteDepartment(deleting); }}
+                  others={departments.filter(function (d) { return d.id !== deleting.id; })}
+                  onDelete={function (choices, attached) { return deleteDepartment(deleting, choices, attached); }}
                   onClose={function () { setDeleting(null); }}
                 />
               ) : null}

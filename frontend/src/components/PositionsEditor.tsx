@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch, ApiError } from "@/lib/api";
 import OrgChartPicker from "@/components/OrgChartPicker";
+import DeleteRoleDialog from "@/components/DeleteRoleDialog";
 
 // Positions are the org chart of ROLES (the CTO role reports to the CEO role,
 // whoever holds them) — not a person's own manager, which is the "Reporting
@@ -90,7 +91,12 @@ export interface PositionsEditorPerson {
   position_id?: string | null;
 }
 
-export default function PositionsEditor(props: { departments: PositionsEditorDepartment[]; people?: PositionsEditorPerson[] }) {
+export default function PositionsEditor(props: {
+  departments: PositionsEditorDepartment[];
+  people?: PositionsEditorPerson[];
+  // Called after a role was deleted, so the page can reload people who moved.
+  onChanged?: () => void;
+}) {
   const departments = props.departments;
   const people = props.people || [];
 
@@ -98,7 +104,8 @@ export default function PositionsEditor(props: { departments: PositionsEditorDep
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
-  const [deleteHint, setDeleteHint] = useState(false);
+  // The role whose "Confirm delete" window is open.
+  const [removing, setRemoving] = useState<Position | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [newTitle, setNewTitle] = useState("");
@@ -158,7 +165,6 @@ export default function PositionsEditor(props: { departments: PositionsEditorDep
       return;
     }
     setActionError("");
-    setDeleteHint(false);
     setAdding(true);
     try {
       const body: Record<string, unknown> = { department_id: departmentId, title: title };
@@ -180,7 +186,6 @@ export default function PositionsEditor(props: { departments: PositionsEditorDep
 
   async function changeParent(position: Position, parentId: string) {
     setActionError("");
-    setDeleteHint(false);
     setBusyId(position.id);
     try {
       // null removes the parent (top of the chart); a uuid sets it.
@@ -206,22 +211,12 @@ export default function PositionsEditor(props: { departments: PositionsEditorDep
     }
   }
 
-  async function removePosition(position: Position) {
-    if (!window.confirm('Delete the position "' + position.title + '"?')) return;
+  // After a confirmed delete: close the window and reload, here and on the page around it.
+  async function afterDelete() {
+    setRemoving(null);
     setActionError("");
-    setDeleteHint(false);
-    setBusyId(position.id);
-    try {
-      await apiFetch("/positions/" + position.id, { method: "DELETE" });
-      await refreshPositions();
-    } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "Couldn't delete that position.");
-      if (err instanceof ApiError && err.status === 409) {
-        setDeleteHint(true);
-      }
-    } finally {
-      setBusyId(null);
-    }
+    await refreshPositions();
+    if (props.onChanged) props.onChanged();
   }
 
   // The picker for one position: every position in the organization (the
@@ -312,13 +307,18 @@ export default function PositionsEditor(props: { departments: PositionsEditorDep
       {actionError ? (
         <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
           {actionError}
-          {deleteHint ? (
-            <span className="mt-1 block text-xs text-red-200/80">
-              Reassign first: point the positions that report to this one at a different role, move or
-              offboard the employees who hold it, then try deleting again.
-            </span>
-          ) : null}
         </div>
+      ) : null}
+      {removing ? (
+        <DeleteRoleDialog
+          positionId={removing.id}
+          title={removing.title}
+          others={positions
+            .filter(function (p) { return p.id !== removing.id; })
+            .map(function (p) { return { id: p.id, label: p.title + " (" + departmentName(p.department_id) + ")" }; })}
+          onDeleted={afterDelete}
+          onClose={function () { setRemoving(null); }}
+        />
       ) : null}
 
       {/* Add a position */}
@@ -501,7 +501,7 @@ export default function PositionsEditor(props: { departments: PositionsEditorDep
                   <button
                     type="button"
                     onClick={function () {
-                      removePosition(position);
+                      setRemoving(position);
                     }}
                     disabled={isBusy}
                     className="text-xs text-gray-500 hover:text-red-400 disabled:opacity-50"
