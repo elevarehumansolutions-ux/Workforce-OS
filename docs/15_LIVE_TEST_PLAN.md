@@ -532,7 +532,12 @@ Merging deploys (no migration). Sign in as HR, open Organization Structure.
 2. Assign task form, choose Test Desk: the suggestions box says nobody can be suggested yet (Stage 14 step 5).
 3. Edit it (rename, tick critical, revenue 10). Undo: old values. Redo: new values.
 4. Delete it. Undo: it is back with the same values. Redo: gone again.
-5. Delete a department that has roles or KPIs: refused, the window lists what is attached.
+5. (to-do 91) Delete a test department that has a person in a role, a KPI and an open task: the window lists each
+   by name. Choose a department to take over, keep "Move these tasks", Confirm delete. The person and the task are
+   now in that department, the person is notified, the KPI is gone. Repeat with "Cancel them": the task is
+   cancelled with "Department deleted: ...". Undo brings back only the department.
+5b. Roles editor, Delete a role someone holds: choose the role they move to, Confirm. Roles that reported to the
+   deleted one now report to its boss.
 6. Change a head, then Undo: the previous head is back.
 7. Reload the page: Undo and Redo are gone.
 8. A manager sees no Add, Edit, Delete, Undo or Redo.

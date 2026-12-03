@@ -869,6 +869,49 @@ class TaskService:
         )
         return cancelled
 
+    async def move_to_department(
+        self, caller: Membership, task_id: uuid.UUID, department_id: uuid.UUID, drop_kpi: bool
+    ) -> Task:
+        """Hand an open task to another department, because its own is being deleted (HR only).
+
+        The person doing it and the deadline stay as they are. ``drop_kpi`` removes the KPI link when that KPI
+        is being deleted with the old department. Called by the Removal module, never by a route of its own.
+
+        Raises:
+            TaskNotFoundException: If it doesn't exist or is outside the caller's view.
+            PermissionDeniedException: If the caller is not HR.
+            TaskNotOpenException: If it is already completed or cancelled.
+        """
+        ctx = await self._context(caller)
+        task = await self._load_visible(task_id, ctx)
+        if not ctx.is_hr:
+            raise PermissionDeniedException("Only HR can move a task to another department")
+        if task.status not in OPEN_STATUSES:
+            raise TaskNotOpenException()
+
+        changes = {"department_id": department_id}
+        if drop_kpi:
+            changes["kpi_id"] = None
+        # Read before the update: it changes this same object.
+        old_data = jsonable_encoder({field: getattr(task, field) for field in changes})
+        task = await self._repo.update_task(task, changes)
+        await self._audit.log_action(
+            organization_id=task.organization_id,
+            actor_user_id=caller.user_id,
+            action="update",
+            entity_type="task",
+            entity_id=task.id,
+            changes={"old": old_data, "new": jsonable_encoder(changes)},
+        )
+        await self._notify_employee(
+            task,
+            task.assigned_to_employee_id,
+            caller,
+            title=f"Task moved: {task.title}",
+            body="This task now belongs to another department, because its old one was deleted.",
+        )
+        return task
+
     async def cancel_open_tasks_for_workflow_instance(
         self, workflow_instance_id: uuid.UUID, reason: str, actor_user_id: uuid.UUID | None
     ) -> int:
