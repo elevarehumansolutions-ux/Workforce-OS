@@ -164,7 +164,7 @@ export default function EmployeeChartPage() {
       {data ? (
         <>
           <p className="text-sm text-gray-400">
-            Every role with the people in it. A star marks a department head; &quot;Vacant&quot; means nobody holds that role yet.
+            Every role with the people in it. A star marks a department head; &quot;Vacant&quot; means nobody holds that role yet; a dashed box is a department with no roles.
             Click a person to see their details{data.canEdit ? " and change their access level or make them head of their department" : ""}.
           </p>
 
