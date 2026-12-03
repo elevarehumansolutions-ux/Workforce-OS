@@ -12,13 +12,16 @@ interface SuggestedOwnersProps {
   onPick: (employeeId: string) => void;
   // Called with the list that was shown, so the screen can record it with the final choice.
   onShown: (shown: SuggestedOwner[]) => void;
+  // A screen that stays open after giving someone work raises this number, to load fresh suggestions.
+  refreshCount?: number;
 }
 
 // Up to three people who fit this task best, with the reasons. It only helps the manager choose:
 // nothing is assigned until they press the screen's own Assign button.
-export default function SuggestedOwners({ query, selectedId, onPick, onShown }: SuggestedOwnersProps) {
-  // The key changes whenever the department, goal, step or task changes, which loads fresh suggestions.
-  const key = [query.departmentId, query.kpiId, query.workflowStepId, query.taskId].join("|");
+export default function SuggestedOwners({ query, selectedId, onPick, onShown, refreshCount }: SuggestedOwnersProps) {
+  // The key changes whenever the department, goal, step, task, deadline or refresh number changes, which
+  // loads fresh suggestions.
+  const key = [query.departmentId, query.kpiId, query.workflowStepId, query.taskId, query.dueIso, refreshCount].join("|");
   const state = useLoad(
     key,
     function () {

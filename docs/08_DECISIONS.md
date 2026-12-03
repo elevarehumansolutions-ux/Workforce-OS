@@ -1505,6 +1505,12 @@ Raised by Emmanuel: the "Switch company" entry hid itself for one company, so a 
 **Raised by Emmanuel.** Suggest who should get a task (when it has no owner, while a manager creates one, and when work is stuck), assign simple work automatically, plus early warning on cases likely to be late, one-person risk and a morning briefing. This widens scope: `06_AI_DESIGN.md` placed workload analysis in a later phase.
 **Proposed, to confirm:** rules rather than an AI model first (instant, free, explainable); reasons always shown; a person declares what is simple, off by default; nothing moves without approval except that declared work. Plan: `17_TRIAGE_AND_EARLY_WARNING_PLAN.md`.
 
+## 2026-12-03 — Suggested owners: groups first, points second (BUILT, to-do 89; Emmanuel: "design this the way big tech companies would", "build it")
+**Raised by live testing:** with only the head clocked in, the head stayed first until holding about six tasks, because being clocked in (25 points) outweighed about eight open tasks (3 points each).
+**Decision:** first decide who can reasonably take the task (room under a load of 5; for a task due within 24 hours, clocked in), staff before the head; only then rank by points, with workload 45 and clocked in 10. Full tables in `18_SUGGESTED_OWNERS_DESIGN.md`.
+**Why:** a rule a manager can follow ("full people go last") beats a hidden total, and presence matters when the work cannot wait.
+**Rejected:** only retuning the weights (any single total still lets one factor buy off another); hiding the head (they are the backup when the team cannot take it); learned ranking (no history yet; slice 7). **Revisit when:** `triage_choices` has a few weeks of real use, to see how often the first card is skipped; whether 5 and 24 hours should be set per company.
+
 ## 2026-12-02 — Suggested owners: how the screens behave (BUILT, to-do 86; design in `18_SUGGESTED_OWNERS_DESIGN.md`)
 **Decision:** a "Suggested owners" box (up to three cards, with reasons) sits above the person list on "Needs an owner" and on the Assign task form. Clicking a card only fills the person; the manager still presses Assign. The choice is recorded after a successful assign and a failure of that note is ignored. If suggestions cannot load, the box says so and the normal list still works.
 **Why:** the manager keeps the decision (and the responsibility); the suggestion saves the search. Recording what was shown against what was chosen is the data later slices need to check whether the ranking is any good.

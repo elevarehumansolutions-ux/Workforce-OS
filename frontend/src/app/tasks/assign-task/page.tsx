@@ -44,6 +44,8 @@ export default function AssignTaskPage() {
   const [assigneeId, setAssigneeId] = useState("");
   // The suggestions on screen, read when the task is created so the choice can be recorded.
   const shownRef = useRef<SuggestedOwner[]>([]);
+  // Raised after "Create and add another", so the suggestions count the task just given out.
+  const [createdCount, setCreatedCount] = useState(0);
   // Other departments that get the same task (each its own copy, finished on its own).
   const [extras, setExtras] = useState<{ department_id: string; assignee: string }[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -165,6 +167,9 @@ export default function AssignTaskPage() {
         setDescription("");
         setAssigneeId("");
         setExtras([]);
+        setCreatedCount(function (count) {
+          return count + 1;
+        });
         setSubmitting(false);
       } else {
         router.push("/tasks/" + created.id);
@@ -345,7 +350,14 @@ export default function AssignTaskPage() {
               <div>
                 <div className="mb-3">
                   <SuggestedOwners
-                    query={{ departmentId: departmentId, kpiId: kpiId, workflowStepId: "", taskId: "" }}
+                    query={{
+                      departmentId: departmentId,
+                      kpiId: kpiId,
+                      workflowStepId: "",
+                      taskId: "",
+                      dueIso: localInputToIso(dueLocal) || "",
+                    }}
+                    refreshCount={createdCount}
                     selectedId={assigneeId}
                     onPick={setAssigneeId}
                     onShown={function (shown) {

@@ -501,8 +501,8 @@ Deploy first (rebuild api and frontend; no migration).
 
 ## Stage 14: Suggested owners (to-dos 86 and 87)
 
-Deploy first: **take a manual backup, then `alembic upgrade head`** (reaches `a6d2f81c5b39`), rebuild api and
-frontend. Use a company with a department that has at least three people with active accounts, one of them
+**Merging to `main` deploys by itself** (`.github/workflows/ci-cd.yml`: pull, rebuild, `alembic upgrade head`).
+Before testing, check on GitHub > Actions that the run for the merge is green (it reaches `a6d2f81c5b39`). Use a company with a department that has at least three people with active accounts, one of them
 clocked in, and one KPI. Sign in as that department's head or HR.
 
 1. Tasks > "Needs an owner" > press Assign on a task of that department. A "Suggested owners" box appears above the
@@ -513,8 +513,10 @@ clocked in, and one KPI. Sign in as that department's head or HR.
    highlighted. Press Assign: the task moves to that person and they are notified.
 3. Assign task form: choose a department. The box appears under the goal and deadline fields. Choose a KPI: the
    cards may change order. Click a card, create the task. It opens assigned to that person.
-4. Give one person many open tasks (or leave one overdue) and look again: they drop down the list and their card
-   says why. Someone clocked out ranks below someone clocked in with a similar load.
+4. (to-dos 88, 89) With only the head clocked in and no deadline: staff with room are listed before the head. Set
+   a deadline two hours ahead: the head moves to first and a note says people who are clocked in come first. Use
+   "Create and add another" on one person: their open-task number rises each time without reloading, and at a load
+   of 5 (overdue counted twice) their card says "already a full load" and they drop behind everyone with room.
 5. A department with nobody who has an account shows "No one in this department can be suggested yet" and the
    normal list still works.
 6. As an employee or the manager of another department the box is not offered or says it could not load;

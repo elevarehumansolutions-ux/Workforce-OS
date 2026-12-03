@@ -30,11 +30,24 @@ An employee who is: active and not deleted; in **the task's department** (their 
 (a linked user with an active membership). When a task already exists, its current owner is left out.
 Nobody else is ever suggested, whatever their points.
 
-## How the ranking works (100 points, weights in one file, `triage/weights.py`)
+## How the ranking works (changed 2026-12-03 after live testing; numbers in one file, `triage/weights.py`)
+**First, groups. A higher group always comes first.** "Full" = load of 5 or more (overdue tasks count twice).
+"Urgent" = due within 24 hours, or already past; no deadline is not urgent.
+
+| Order | Not urgent | Urgent |
+|---|---|---|
+| 1 | staff with room | staff with room who are clocked in |
+| 2 | head with room | head with room who is clocked in |
+| 3 | | staff with room, not clocked in |
+| 4 | | head with room, not clocked in |
+| last | full people, lightest load first | the same |
+
+**Then points order the people inside a group** (100 in all):
+
 | Factor | Points | How it is worked out |
 |---|---|---|
-| Workload | 30 | open tasks plus overdue ones counted twice; 0 = full points, 10 or more = none |
-| At work today | 25 | clocked in now (open attendance record) = full points, otherwise 0 |
+| Workload | 45 | each unit of load costs 9; a load of 5 or more = none |
+| At work today | 10 | clocked in now (open attendance record) = full points, otherwise 0 |
 | Experience | 20 | tasks they **completed in the last 90 days** (one scoring quarter) with the same KPI (else the same workflow step); 3 or more = full points |
 | Punctuality | 15 | share of those finished by their deadline; **fewer than 3 = half points** and the reason says "too few to judge" |
 | Fairness | 10 | days since a task was last given to them; 7 or more = full points; never given one = half points |

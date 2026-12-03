@@ -1,6 +1,6 @@
 """The sentences shown to the manager. Exact wording is tested on purpose: a manager reads these."""
 
-from app.modules.triage.reasons import notes_for, reasons_for
+from app.modules.triage.reasons import head_is_backup, notes_for, reasons_for
 from tests.triage.test_scoring import make_person
 
 
@@ -9,7 +9,7 @@ def test_chidi_reads_like_the_design_scene():
                         days_since_last_task=9)
 
     assert reasons_for(chidi, can_compare_experience=True) == [
-        "Not clocked in yet",
+        "Not clocked in (the task is not due soon)",
         "No open tasks",
         "Finished 6 tasks like this in the last 90 days, 5 on time",
         "Was last given a task 9 days ago",
@@ -88,3 +88,33 @@ def test_no_note_when_everything_is_normal():
     people = [make_person(clocked_in=True, similar_finished=4), make_person(clocked_in=False)]
 
     assert notes_for(people, can_compare_experience=True) == []
+
+
+def test_urgent_task_says_why_clocked_in_people_come_first():
+    people = [make_person(clocked_in=True, similar_finished=4), make_person()]
+
+    assert notes_for(people, True, urgent=True) == [
+        "This task is due within 24 hours, so people who are clocked in come first."
+    ]
+    assert reasons_for(people[1], False, urgent=True)[0] == "Not clocked in, and the task is due soon"
+
+
+def test_a_full_load_is_said_on_the_card():
+    reasons = reasons_for(make_person(clocked_in=True, open_tasks=4, overdue_tasks=1), False)
+
+    assert reasons[1] == "4 open tasks, 1 overdue (already a full load)"
+
+
+def test_the_head_is_the_backup_only_when_no_colleague_is_ready():
+    head = make_person("Head", is_head=True, clocked_in=True)
+    full = make_person("Full", open_tasks=5)
+    free = make_person("Free")
+
+    assert head_is_backup([head, full], urgent=False) is True
+    assert head_is_backup([head, full, free], urgent=False) is False
+    # Free but away: ready for a task due next week, not for one due today.
+    assert head_is_backup([head, free], urgent=True) is True
+    assert head_is_backup([head], urgent=False) is False
+    assert reasons_for(head, False, backup=True)[-1] == (
+        "Heads the department; suggested as backup because no colleague is ready"
+    )
