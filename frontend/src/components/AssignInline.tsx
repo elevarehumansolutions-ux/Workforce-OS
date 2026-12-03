@@ -78,6 +78,8 @@ export default function AssignInline({ task, ctx, onAssigned }: AssignInlineProp
           kpiId: task.kpi_id ? task.kpi_id : "",
           workflowStepId: task.workflow_step_id ? task.workflow_step_id : "",
           taskId: task.id,
+          // The deadline being typed, if the old one is gone; otherwise the server uses the task's own.
+          dueIso: deadlineStillAhead ? "" : localInputToIso(dueLocal) || "",
         }}
         selectedId={personId}
         onPick={setPersonId}

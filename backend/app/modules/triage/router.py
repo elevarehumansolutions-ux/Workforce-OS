@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import AwareDatetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_membership, get_db
@@ -21,6 +22,7 @@ async def get_suggestions(
     kpi_id: uuid.UUID | None = Query(None, description="The KPI the task counts toward, if any"),
     workflow_step_id: uuid.UUID | None = Query(None, description="The workflow step the task comes from, if any"),
     task_id: uuid.UUID | None = Query(None, description="An existing task: its current owner is left out"),
+    due_at: AwareDatetime | None = Query(None, description="The task's deadline, with its time zone"),
     db: AsyncSession = Depends(get_db),
     caller: Membership = Depends(get_current_membership),
 ) -> SuggestionsResponse:
@@ -35,7 +37,7 @@ async def get_suggestions(
             404, including for ids from another company.
     """
     return await TriageService(db).ask(
-        caller, department_id, kpi_id, workflow_step_id, task_id, datetime.now(UTC)
+        caller, department_id, kpi_id, workflow_step_id, task_id, datetime.now(UTC), due_at
     )
 
 

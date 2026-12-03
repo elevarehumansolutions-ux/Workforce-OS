@@ -23,10 +23,10 @@ from app.modules.tenancy_identity.models import Membership
 from app.modules.workflow.repository import StepRepository
 
 from .access import refuse_unless_may_hand_out
-from .reasons import notes_for, reasons_for
+from .reasons import head_is_backup, notes_for, reasons_for
 from .repository import TriageChoiceRepository, TriageRepository
 from .schemas import SuggestedPerson, SuggestionsResponse
-from .scoring import PersonFacts, rank_people
+from .scoring import PersonFacts, is_urgent, rank_people
 from .weights import EXPERIENCE_DAYS, MAX_SUGGESTIONS
 
 
@@ -46,8 +46,11 @@ class TriageService:
         workflow_step_id: uuid.UUID | None,
         task_id: uuid.UUID | None,
         now: datetime,
+        due_at: datetime | None = None,
     ) -> SuggestionsResponse:
         """What the router calls: check the request, then suggest.
+
+        ``due_at`` is the deadline typed on the screen. Without one, an existing task's own deadline is used.
 
         Order of checks: the department exists, the caller hands out work in it, then the KPI, the workflow step and
         the task (when given) are real and in this company. A task must belong to this department; its current owner
@@ -74,8 +77,10 @@ class TriageService:
             if task is None or task.department_id != department_id:
                 raise TaskNotFoundException()
             leave_out_employee_id = task.assigned_to_employee_id
+            if due_at is None:
+                due_at = task.due_at
 
-        return await self.suggest_owners(department_id, kpi_id, workflow_step_id, leave_out_employee_id, now)
+        return await self.suggest_owners(department_id, kpi_id, workflow_step_id, leave_out_employee_id, now, due_at)
 
     async def record_choice(
         self,
@@ -177,6 +182,7 @@ class TriageService:
         workflow_step_id: uuid.UUID | None,
         leave_out_employee_id: uuid.UUID | None,
         now: datetime,
+        due_at: datetime | None = None,
     ) -> SuggestionsResponse:
         """The best people to give a task of this department to, with the reasons.
 
@@ -189,7 +195,10 @@ class TriageService:
             return SuggestionsResponse(suggestions=[], notes=notes_for([], can_compare))
 
         cards = await self._collect_facts(people, department_id, kpi_id, workflow_step_id, now)
-        ranked = rank_people(cards, can_compare)
+        urgent = is_urgent(due_at, now)
+        ranked = rank_people(cards, can_compare, urgent)
+        # Worked out over everyone eligible, because it depends on what the whole team can take.
+        backup = head_is_backup(cards, urgent)
 
         suggestions = []
         for card, _points in ranked[:MAX_SUGGESTIONS]:
@@ -201,8 +210,8 @@ class TriageService:
                     is_department_head=card.is_head,
                     clocked_in=card.clocked_in,
                     clocked_in_at=card.clocked_in_at,
-                    reasons=reasons_for(card, can_compare),
+                    reasons=reasons_for(card, can_compare, urgent, backup),
                 )
             )
         # The notes look at everyone eligible, not only the three shown (for example "nobody has clocked in").
-        return SuggestionsResponse(suggestions=suggestions, notes=notes_for(cards, can_compare))
+        return SuggestionsResponse(suggestions=suggestions, notes=notes_for(cards, can_compare, urgent))

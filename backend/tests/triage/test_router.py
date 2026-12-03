@@ -1,5 +1,6 @@
 """GET /triage/suggestions: who may ask, what is refused, and the shape of the answer."""
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -28,7 +29,7 @@ async def test_hr_gets_suggestions_with_reasons_and_no_score(client, monkeypatch
     assert set(first.keys()) == {
         "employee_id", "name", "position_title", "is_department_head", "clocked_in", "clocked_in_at", "reasons",
     }
-    assert first["reasons"][0] in ("Clocked in", "Not clocked in yet")
+    assert first["reasons"][0] in ("Clocked in", "Not clocked in (the task is not due soon)")
     assert "This task has no KPI or workflow step, so past experience is not counted." in body["notes"]
 
 
@@ -132,6 +133,30 @@ async def test_a_task_from_another_department_is_not_found_for_this_one(client, 
     answer = await _get(client, w.hr, department_id=w.dispatch, task_id=str(task.id))
 
     assert answer.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_a_deadline_soon_changes_the_answer_and_one_without_a_time_zone_is_refused(client, monkeypatch):
+    w = await _world(client, monkeypatch, "rt11")
+    soon = (datetime.now(UTC) + timedelta(hours=2)).isoformat()
+
+    urgent = await _get(client, w.hr, department_id=w.dispatch, due_at=soon)
+    no_zone = await _get(client, w.hr, department_id=w.dispatch, due_at="2099-01-01T10:00:00")
+
+    assert urgent.status_code == 200, urgent.text
+    assert urgent.json()["suggestions"][0]["reasons"][0] in ("Clocked in", "Not clocked in, and the task is due soon")
+    assert no_zone.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_without_a_deadline_sent_the_tasks_own_deadline_is_used(client, monkeypatch, db_session):
+    w = await _world(client, monkeypatch, "rt12")
+    task = await _add_task(db_session, w, w.chidi.employee_id, due_at=datetime.now(UTC) + timedelta(hours=2))
+
+    answer = await _get(client, w.hr, department_id=w.dispatch, task_id=str(task.id))
+
+    assert answer.status_code == 200, answer.text
+    assert "Not clocked in, and the task is due soon" in answer.json()["suggestions"][0]["reasons"]
 
 
 @pytest.mark.asyncio

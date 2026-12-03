@@ -3,6 +3,8 @@
 The repository (a later block) collects the facts; this file only does the sums, so it is easy to read and test.
 """
 
+from datetime import timedelta
+
 from .weights import (
     AT_WORK_POINTS,
     EXPERIENCE_FULL_TASKS,
@@ -10,6 +12,7 @@ from .weights import (
     FAIRNESS_FULL_DAYS,
     FAIRNESS_POINTS,
     PUNCTUALITY_POINTS,
+    URGENT_HOURS,
     WORKLOAD_FULL_LOAD,
     WORKLOAD_POINTS,
 )
@@ -50,9 +53,46 @@ class PersonFacts:
         self.clocked_in_at = clocked_in_at
 
 
+# The groups, best first. Everyone in a lower number comes before everyone in a higher one.
+STAFF_READY = 1
+HEAD_READY = 2
+STAFF_AWAY = 3  # only for urgent tasks: has room but is not clocked in
+HEAD_AWAY = 4
+FULL = 5
+
+
+def load_of(person):
+    """How much they are carrying. An overdue task is already in the open count, so it ends up counted twice."""
+    return person.open_tasks + person.overdue_tasks
+
+
+def is_full(person):
+    return load_of(person) >= WORKLOAD_FULL_LOAD
+
+
+def is_urgent(due_at, now):
+    """Due within the next 24 hours, or already past. A task with no deadline is not urgent."""
+    if due_at is None:
+        return False
+    return due_at - now <= timedelta(hours=URGENT_HOURS)
+
+
+def group_of(person, urgent):
+    """Which group the person is in. Being clocked in only matters here when the task is urgent."""
+    if is_full(person):
+        return FULL
+    if urgent and not person.clocked_in:
+        if person.is_head:
+            return HEAD_AWAY
+        return STAFF_AWAY
+    if person.is_head:
+        return HEAD_READY
+    return STAFF_READY
+
+
 def workload_points(person):
-    """Fewer open tasks is better. An overdue task is already in the open count, so it ends up counted twice."""
-    load = person.open_tasks + person.overdue_tasks
+    """Fewer open tasks is better; a full load earns nothing."""
+    load = load_of(person)
     if load > WORKLOAD_FULL_LOAD:
         load = WORKLOAD_FULL_LOAD
     share_free = 1 - load / WORKLOAD_FULL_LOAD
@@ -105,11 +145,11 @@ def total_points(person, can_compare_experience):
     return points
 
 
-def rank_people(people, can_compare_experience):
+def rank_people(people, can_compare_experience, urgent=False):
     """Best fit first. Returns a list of (person, points) pairs, all of them (the caller keeps the top few).
 
-    On equal points: staff come before the department head (the head is the one who hands work out), then
-    whoever has gone the longest without a task.
+    Order: group first (see group_of), then, among full people, the lightest load, then points. On equal points:
+    staff before the department head, then whoever has gone the longest without a task.
     """
     scored = []
     for person in people:
@@ -121,6 +161,9 @@ def rank_people(people, can_compare_experience):
         head_last = 1 if person.is_head else 0
         # A person never given a task counts as 0 days here, so a new joiner does not jump ahead on a tie.
         days = person.days_since_last_task if person.days_since_last_task is not None else 0
-        return (-points, head_last, -days)
+        group = group_of(person, urgent)
+        # All full people earn 0 workload points, so their loads are compared here (5 tasks beats 20).
+        full_load = load_of(person) if group == FULL else 0
+        return (group, full_load, -points, head_last, -days)
 
     return sorted(scored, key=sort_key)

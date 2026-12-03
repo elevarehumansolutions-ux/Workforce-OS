@@ -3,7 +3,8 @@
 The manager reads these instead of a score, so every sentence says a fact in everyday words.
 """
 
-from .weights import EXPERIENCE_DAYS, EXPERIENCE_FULL_TASKS
+from .scoring import STAFF_READY, group_of, is_full
+from .weights import EXPERIENCE_DAYS, EXPERIENCE_FULL_TASKS, URGENT_HOURS
 
 
 def count_tasks(number):
@@ -13,10 +14,12 @@ def count_tasks(number):
     return str(number) + " tasks"
 
 
-def attendance_reason(person):
+def attendance_reason(person, urgent):
     if person.clocked_in:
         return "Clocked in"
-    return "Not clocked in yet"
+    if urgent:
+        return "Not clocked in, and the task is due soon"
+    return "Not clocked in (the task is not due soon)"
 
 
 def workload_reason(person):
@@ -27,6 +30,8 @@ def workload_reason(person):
         text = text + "s"
     if person.overdue_tasks > 0:
         text = text + ", " + str(person.overdue_tasks) + " overdue"
+    if is_full(person):
+        text = text + " (already a full load)"
     return text
 
 
@@ -53,25 +58,43 @@ def fairness_reason(person):
     return "Was last given a task " + str(days) + " days ago"
 
 
-def head_reason(person):
-    if person.is_head:
-        return "Heads the department"
-    return None
+def head_is_backup(people, urgent):
+    """True when the department has staff, but none of them is ready for this task (all full, or away when
+    it is urgent). Only then is the head put forward ahead of them, and the card says so."""
+    staff = []
+    for person in people:
+        if not person.is_head:
+            staff.append(person)
+    if len(staff) == 0:
+        return False
+    for person in staff:
+        if group_of(person, urgent) == STAFF_READY:
+            return False
+    return True
 
 
-def reasons_for(person, can_compare_experience):
+def head_reason(person, urgent, backup):
+    if not person.is_head:
+        return None
+    # A head who is full or away is not anyone's backup, so the extra words are left out.
+    if backup and not is_full(person) and (person.clocked_in or not urgent):
+        return "Heads the department; suggested as backup because no colleague is ready"
+    return "Heads the department"
+
+
+def reasons_for(person, can_compare_experience, urgent=False, backup=False):
     """All the sentences for one person, in the order a manager reads them: at work, busy, experience, fairness."""
-    reasons = [attendance_reason(person), workload_reason(person)]
+    reasons = [attendance_reason(person, urgent), workload_reason(person)]
     if can_compare_experience:
         reasons.append(experience_reason(person))
     reasons.append(fairness_reason(person))
-    head = head_reason(person)
+    head = head_reason(person, urgent, backup)
     if head is not None:
         reasons.append(head)
     return reasons
 
 
-def notes_for(people, can_compare_experience):
+def notes_for(people, can_compare_experience, urgent=False):
     """Sentences about the whole list, for when the suggestion rests on little or is the only choice."""
     if len(people) == 0:
         return ["Nobody in this department can take this task: no active person with a login works there."]
@@ -81,6 +104,8 @@ def notes_for(people, can_compare_experience):
         notes.append("This is the only person in the department who can take this task.")
     if not any(person.clocked_in for person in people):
         notes.append("Nobody in this department has clocked in yet.")
+    elif urgent:
+        notes.append("This task is due within " + str(URGENT_HOURS) + " hours, so people who are clocked in come first.")
     if not can_compare_experience:
         notes.append("This task has no KPI or workflow step, so past experience is not counted.")
     elif not any(person.similar_finished > 0 for person in people):

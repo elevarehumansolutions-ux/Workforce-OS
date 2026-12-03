@@ -25,6 +25,8 @@ export interface SuggestionQuery {
   workflowStepId: string;
   // The task's id when it already exists, so its current owner is left out of the list.
   taskId: string;
+  // The deadline (UTC text), or "" when none. Due within 24 hours puts clocked-in people first.
+  dueIso: string;
 }
 
 export function loadSuggestions(query: SuggestionQuery) {
@@ -32,6 +34,8 @@ export function loadSuggestions(query: SuggestionQuery) {
   if (query.kpiId) path = path + "&kpi_id=" + query.kpiId;
   if (query.workflowStepId) path = path + "&workflow_step_id=" + query.workflowStepId;
   if (query.taskId) path = path + "&task_id=" + query.taskId;
+  // Encoded because a time can contain "+", which would otherwise arrive as a space.
+  if (query.dueIso) path = path + "&due_at=" + encodeURIComponent(query.dueIso);
   return apiFetch<Suggestions>(path);
 }
 
