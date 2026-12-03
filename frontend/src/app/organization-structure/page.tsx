@@ -8,6 +8,11 @@ import PersonSelect from "@/components/PersonSelect";
 import FormerHeadDialog from "@/components/FormerHeadDialog";
 import { findFormerHead } from "@/lib/formerHead";
 import type { FormerHead } from "@/lib/formerHead";
+import DepartmentDialog from "@/components/DepartmentDialog";
+import DeleteDepartmentDialog from "@/components/DeleteDepartmentDialog";
+import { addDepartment, removeDepartment, restoreDepartment, saveDepartment, setDepartmentHead } from "@/lib/departments";
+import type { DepartmentFields } from "@/lib/departments";
+import { useUndoHistory } from "@/lib/useUndoHistory";
 
 import NotificationBell from "@/components/NotificationBell";
 import RoleSidebarNav from "@/components/SidebarNav";
@@ -38,6 +43,8 @@ interface Department {
   id: string;
   name: string;
   is_critical: boolean;
+  revenue_allocation_percentage: string | null;
+  profit_margin_percentage: string | null;
   // null = no head yet. Optional so an older server response without the
   // field simply reads as "no head set".
   head_employee_id?: string | null;
@@ -93,6 +100,23 @@ function fullName(employee: Employee): string {
   return (employee.first_name + " " + employee.last_name).trim();
 }
 
+const NEW_DEPARTMENT: DepartmentFields = {
+  name: "",
+  is_critical: false,
+  revenue_allocation_percentage: null,
+  profit_margin_percentage: null,
+};
+
+// The editable fields of a department, as the "Edit" window and "Undo" need them.
+function fieldsOf(department: Department): DepartmentFields {
+  return {
+    name: department.name,
+    is_critical: department.is_critical,
+    revenue_allocation_percentage: department.revenue_allocation_percentage,
+    profit_margin_percentage: department.profit_margin_percentage,
+  };
+}
+
 export default function OrganizationStructurePage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -106,6 +130,10 @@ export default function OrganizationStructurePage() {
   const [canEdit, setCanEdit] = useState(false);
   // Set after a head was replaced (and they have a login): HR is asked what to do with their access level.
   const [formerHead, setFormerHead] = useState<FormerHead | null>(null);
+  // Which window is open: adding a department, or editing or deleting this one.
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Department | null>(null);
+  const [deleting, setDeleting] = useState<Department | null>(null);
 
   useEffect(function () {
     let cancelled = false;
@@ -150,6 +178,55 @@ export default function OrganizationStructurePage() {
     } catch {
       // Keep what is on screen.
     }
+  }
+
+  // After Undo or Redo the screen is reloaded, and messages about the earlier action are cleared.
+  async function reloadAfterHistory() {
+    setNotice("");
+    setActionError("");
+    setFormerHead(null);
+    await refreshDepartments();
+    await refreshEmployees();
+  }
+
+  const history = useUndoHistory(reloadAfterHistory);
+
+  async function createDepartment(fields: DepartmentFields) {
+    const created = await addDepartment(fields);
+    history.record({
+      label: "add " + fields.name,
+      undo: function () { return removeDepartment(created.id); },
+      redo: function () { return restoreDepartment(created.id); },
+    });
+    setAdding(false);
+    await refreshDepartments();
+    setNotice(fields.name + " was added.");
+  }
+
+  async function editDepartment(department: Department, fields: DepartmentFields) {
+    // Taken before saving: afterwards the screen holds the new values.
+    const before = fieldsOf(department);
+    await saveDepartment(department.id, fields);
+    history.record({
+      label: "edit " + fields.name,
+      undo: function () { return saveDepartment(department.id, before); },
+      redo: function () { return saveDepartment(department.id, fields); },
+    });
+    setEditing(null);
+    await refreshDepartments();
+    setNotice(fields.name + " was saved.");
+  }
+
+  async function deleteDepartment(department: Department) {
+    await removeDepartment(department.id);
+    history.record({
+      label: "delete " + department.name,
+      undo: function () { return restoreDepartment(department.id); },
+      redo: function () { return removeDepartment(department.id); },
+    });
+    setDeleting(null);
+    await refreshDepartments();
+    setNotice(department.name + " was deleted.");
   }
 
   function employeeName(id: string): string {
@@ -223,6 +300,11 @@ export default function OrganizationStructurePage() {
           return { ...d, head_employee_id: updated.head_employee_id === undefined ? (employeeId ? employeeId : null) : updated.head_employee_id };
         })
       );
+      history.record({
+        label: "change the head of " + department.name,
+        undo: function () { return setDepartmentHead(department.id, oldHeadId || null); },
+        redo: function () { return setDepartmentHead(department.id, employeeId || null); },
+      });
       setNotice(
         employeeId
           ? employeeName(employeeId) + " is now the head of " + department.name + "."
@@ -246,6 +328,9 @@ export default function OrganizationStructurePage() {
       setBusyId(null);
     }
   }
+
+  const historyClass =
+    "rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-gray-300 hover:bg-white/5 disabled:opacity-50";
 
   const selectClass =
     "rounded-lg border border-white/10 bg-[#0a0e1a] px-2 py-1.5 text-xs text-gray-300 outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-60";
@@ -276,11 +361,32 @@ export default function OrganizationStructurePage() {
           ) : (
             <>
               <div className="rounded-2xl border border-white/10 bg-[#0d1220]/80 p-8 shadow-xl">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="text-lg font-semibold">Departments &amp; heads</h2>
-                  <span className="rounded-full bg-indigo-500/15 px-3 py-1 text-xs font-medium text-indigo-300">
-                    {departments.length} Total
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canEdit && history.undoLabel ? (
+                      <button type="button" disabled={history.working} onClick={history.undo} className={historyClass}>
+                        Undo: {history.undoLabel}
+                      </button>
+                    ) : null}
+                    {canEdit && history.redoLabel ? (
+                      <button type="button" disabled={history.working} onClick={history.redo} className={historyClass}>
+                        Redo: {history.redoLabel}
+                      </button>
+                    ) : null}
+                    <span className="rounded-full bg-indigo-500/15 px-3 py-1 text-xs font-medium text-indigo-300">
+                      {departments.length} Total
+                    </span>
+                    {canEdit ? (
+                      <button
+                        type="button"
+                        onClick={function () { setAdding(true); }}
+                        className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-600"
+                      >
+                        + Add department
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
                 <p className="mt-1 max-w-2xl text-sm text-gray-500">
                   A department&apos;s head is its manager for the product: they are alerted when a task is
@@ -289,6 +395,11 @@ export default function OrganizationStructurePage() {
                   department.
                 </p>
 
+                {history.error ? (
+                  <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+                    {history.error}
+                  </div>
+                ) : null}
                 {actionError ? (
                   <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
                     {actionError}
@@ -312,7 +423,7 @@ export default function OrganizationStructurePage() {
                 <div className="mt-4 space-y-3">
                   {departments.length === 0 ? (
                     <p className="text-sm text-gray-500">
-                      No departments yet. Add them in the organization setup step first.
+                      No departments yet. HR administrators can add one with &quot;Add department&quot;.
                     </p>
                   ) : null}
 
@@ -357,6 +468,20 @@ export default function OrganizationStructurePage() {
                             extraOption={!headIsListed ? { id: headId, label: employeeName(headId) + " (no longer active)" } : undefined}
                             className={selectClass}
                           />
+                          {canEdit ? (
+                            <>
+                              <button type="button" onClick={function () { setEditing(department); }} className={historyClass}>
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={function () { setDeleting(department); }}
+                                className="rounded-lg border border-red-500/40 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/10"
+                              >
+                                Delete
+                              </button>
+                            </>
+                          ) : null}
                         </div>
                         {headId === "" && canEdit && suggestedHead(department) ? (
                           <p className="w-full text-xs text-gray-400">
@@ -390,6 +515,30 @@ export default function OrganizationStructurePage() {
               ) : (
                 <p className="text-sm text-gray-400">The chart of roles is managed by HR administrators.</p>
               )}
+
+              {adding ? (
+                <DepartmentDialog
+                  title="Add department"
+                  start={NEW_DEPARTMENT}
+                  onSave={createDepartment}
+                  onClose={function () { setAdding(false); }}
+                />
+              ) : null}
+              {editing ? (
+                <DepartmentDialog
+                  title={"Edit " + editing.name}
+                  start={fieldsOf(editing)}
+                  onSave={function (fields) { return editDepartment(editing, fields); }}
+                  onClose={function () { setEditing(null); }}
+                />
+              ) : null}
+              {deleting ? (
+                <DeleteDepartmentDialog
+                  name={deleting.name}
+                  onDelete={function () { return deleteDepartment(deleting); }}
+                  onClose={function () { setDeleting(null); }}
+                />
+              ) : null}
             </>
           )}
         </main>

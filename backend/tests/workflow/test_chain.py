@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from app.modules.organization.models import Department
 from app.modules.workflow.models import WorkflowInstance
 from tests.conftest import set_org_context
 from tests.tasks.test_tasks_router import AUDIT, DEPARTMENTS, NOTIFICATIONS, TASKS, _world
@@ -222,7 +223,12 @@ async def test_if_the_next_task_cannot_be_made_the_completion_fails_and_is_rolle
     )
     case = (await _start(client, w.chidi.h, template["id"])).json()
     first = _task_of(await _detail(client, w, case["id"]), "Sales hand-off")
-    assert (await client.delete(f"{DEPARTMENTS}/{legal_department}", headers=w.hr)).status_code == 200
+    # The API now refuses to delete a department that a template step uses, so the "already gone" state
+    # (possible in data from before that check) is set directly.
+    await set_org_context(db_session, w.owner["organization"]["id"])
+    legal = await db_session.get(Department, uuid.UUID(legal_department))
+    legal.deleted_at = datetime.now(UTC)
+    await db_session.flush()
 
     # Production rolls the request back when it fails (get_db); the test client
     # shares one session, so the same rollback is done here with a savepoint.

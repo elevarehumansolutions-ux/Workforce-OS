@@ -1,8 +1,9 @@
 # Current Task
 
 **Now (2026-12-03): slice 1 (suggested owners) is merged (PR #98) and being live-tested:
-`15_LIVE_TEST_PLAN.md` Stage 14. Steps 1 to 3 passed; step 4 led to to-dos 88 and 89, built on branch
-`slice-1-live-test` (no migration): merge it, then repeat step 4 and do steps 5 and 6.** Merging to `main` deploys by itself, migration included, so a backup before a
+`15_LIVE_TEST_PLAN.md` Stage 14. Steps 1 to 4 passed (step 4 after to-dos 88 and 89, merged as PR #99). Left:
+steps 5 and 6. Local branch `slice-1-wrap-up`: to-do 90 (department add/edit/delete with Undo/Redo) built
+there; merge it, run Stage 15, then finish Stage 14.** Merging to `main` deploys by itself, migration included, so a backup before a
 migration has to be taken **before pressing merge**. After that: the remaining live tests, nightly backups (needs the server password),
 then slice 2 of `17_TRIAGE_AND_EARLY_WARNING_PLAN.md`. Design: `18_SUGGESTED_OWNERS_DESIGN.md`.
 **Earlier (2026-12-01):** finish slice 0 of `17_TRIAGE_AND_EARLY_WARNING_PLAN.md` (merge and live-test to-do 85,
