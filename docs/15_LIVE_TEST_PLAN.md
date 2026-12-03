@@ -524,6 +524,19 @@ clocked in, and one KPI. Sign in as that department's head or HR.
 7. (Server) After step 2 one row exists in `triage_choices` with `rank_of_chosen` 2.
    Not built yet: suggestions for the extra departments of a shared task, and leave or skill information.
 
+## Stage 15: Departments, with Undo and Redo (to-do 90; also unblocks Stage 14 step 5)
+
+Merging deploys (no migration). Sign in as HR, open Organization Structure.
+
+1. "+ Add department", name "Test Desk". It appears. Add "test desk" again: "already exists" in the window.
+2. Assign task form, choose Test Desk: the suggestions box says nobody can be suggested yet (Stage 14 step 5).
+3. Edit it (rename, tick critical, revenue 10). Undo: old values. Redo: new values.
+4. Delete it. Undo: it is back with the same values. Redo: gone again.
+5. Delete a department that has roles or KPIs: refused, the window lists what is attached.
+6. Change a head, then Undo: the previous head is back.
+7. Reload the page: Undo and Redo are gone.
+8. A manager sees no Add, Edit, Delete, Undo or Redo.
+
 ## What to send me after each stage
 
 - What you did, what you expected, what happened.

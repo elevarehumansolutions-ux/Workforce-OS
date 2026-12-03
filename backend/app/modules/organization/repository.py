@@ -9,7 +9,7 @@ responsibility.
 import uuid
 from datetime import datetime, UTC
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -253,6 +253,32 @@ class DepartmentRepository:
         await self._db.flush()
         await self._db.refresh(department)
         return department
+
+    async def get_deleted_department_by_id(self, department_id: uuid.UUID) -> Department | None:
+        """Get a department that HAS been deleted, so it can be restored."""
+        stmt = select(Department).where(
+            Department.id == department_id,
+            Department.deleted_at.is_not(None),
+        )
+        result = await self._db.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def restore_department(self, department: Department) -> Department:
+        """Clear ``deleted_at``: the same row, with the same id and history, is live again."""
+        department.deleted_at = None
+        await self._db.flush()
+        await self._db.refresh(department)
+        return department
+
+    async def count_rows_attached(self, query: str, department_id: uuid.UUID) -> int:
+        """Run one of the "what still points at this department" counts (see the service).
+
+        Plain SQL on purpose: Org Structure sits underneath Tasks, KPIs and Workflow (02_SYSTEM_DESIGN.md), so it
+        must not import their code. Row security applies as for any other query. ``query`` is always one of our own
+        fixed strings, never anything a user typed.
+        """
+        result = await self._db.execute(text(query), {"department_id": department_id})
+        return result.scalar_one()
 
     async def list_candidate_departments_for_revenue_allocation(
         self, organization_id: uuid.UUID

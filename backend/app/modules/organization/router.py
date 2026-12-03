@@ -382,7 +382,7 @@ async def delete_department(
     """Soft-delete a department.
 
     Requires the HR Administrator role. Blocked while the department still
-    has active positions assigned to it.
+    has active positions, open tasks, KPIs or workflow templates or steps.
 
     Args:
         department_id: Id of the department to delete.
@@ -402,6 +402,29 @@ async def delete_department(
     department = await service.delete_department(department_id, caller.user_id)
     await db.commit()
     return DepartmentResponse.model_validate(department)
+
+
+@router.post("/departments/{department_id}/restore", status_code=200)
+async def restore_department(
+    department_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    caller: Membership = Depends(require_org_role(*_ORG_STRUCTURE_WRITE_ROLES)),
+) -> DepartmentResponse:
+    """Bring a deleted department back, with the same id and history.
+
+    Requires the HR Administrator role.
+
+    Raises:
+        DepartmentNotFoundException: 404, no deleted department with that id in the caller's org.
+        AlreadyExistsException: 409, another department now has its name.
+    """
+    department = await DepartmentService(db).restore_department(department_id, caller.user_id)
+    # Built before the commit: afterwards the tenant context is gone.
+    response = DepartmentResponse.model_validate(department)
+    await db.commit()
+    if response.is_critical:
+        await trigger_ai_suggestion_generation(caller.organization_id)
+    return response
 
 
 # ---------------------------------------------------------------------------

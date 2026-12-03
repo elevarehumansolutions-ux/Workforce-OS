@@ -72,6 +72,30 @@ def _is_duplicate_department_name(error: IntegrityError) -> bool:
     return getattr(diag, "constraint_name", None) == _DEPARTMENT_NAME_INDEX
 
 
+# What else can still point at a department, besides roles: (words for the message, how to count them).
+# Finished and cancelled tasks, deleted KPIs and archived or deleted templates are history and do not block.
+_ATTACHED_TO_DEPARTMENT = [
+    (
+        "open task(s)",
+        "SELECT count(*) FROM tasks WHERE department_id = :department_id AND status IN ('open', 'in_progress')",
+    ),
+    ("KPI(s)", "SELECT count(*) FROM kpis WHERE department_id = :department_id AND deleted_at IS NULL"),
+    (
+        "workflow template(s) it owns",
+        "SELECT count(*) FROM workflow_templates "
+        "WHERE department_id = :department_id AND deleted_at IS NULL AND archived_at IS NULL",
+    ),
+    (
+        "step(s) in workflow templates",
+        "SELECT count(*) FROM workflow_steps s JOIN workflow_templates t ON t.id = s.workflow_template_id "
+        "WHERE s.deleted_at IS NULL AND t.deleted_at IS NULL AND t.archived_at IS NULL "
+        # Its own step, or a step it does together with another department.
+        "AND (s.department_id = :department_id OR EXISTS (SELECT 1 FROM workflow_step_participants p "
+        "WHERE p.workflow_step_id = s.id AND p.department_id = :department_id))",
+    ),
+]
+
+
 class LocationService:
     """Business logic for creating, reading, updating, and deleting locations."""
 
@@ -365,7 +389,8 @@ class DepartmentService:
             DepartmentNotFoundException: If no non-deleted department with
                 that id exists in the caller's org.
             ResourceInUseException: If the department still has active
-                positions assigned to it, or a pending AI suggestion targets it.
+                positions, open tasks, KPIs or workflow templates or steps,
+                or a pending AI suggestion targets it.
         """
         # Blocked-while-referenced, not cascaded (01_REQUIREMENTS.md §2,
         # 08_DECISIONS.md 2026-09-07) — named reason, no silent allow.
@@ -376,6 +401,10 @@ class DepartmentService:
         reasons = []
         if active_positions > 0:
             reasons.append(f"{active_positions} active position(s) still assigned")
+        for words, query in _ATTACHED_TO_DEPARTMENT:
+            count = await self._repo.count_rows_attached(query, department_id)
+            if count > 0:
+                reasons.append(f"{count} {words}")
         if has_pending_suggestion:
             reasons.append("a pending recommendation still targets it (review it first)")
         if reasons:
@@ -390,6 +419,42 @@ class DepartmentService:
             entity_type="department",
             entity_id=department.id,
             changes={"old": old_data, "new": None},
+        )
+        return department
+
+    async def restore_department(self, department_id: uuid.UUID, actor_user_id: uuid.UUID) -> Department:
+        """Bring a deleted department back (what "Undo delete" calls).
+
+        Raises:
+            DepartmentNotFoundException: If there is no DELETED department with that id in the caller's org.
+            AlreadyExistsException: If another department has taken its name since it was deleted.
+        """
+        department = await self._repo.get_deleted_department_by_id(department_id)
+        if department is None:
+            raise DepartmentNotFoundException()
+        # Read now: if the save below is rejected, the object can no longer be read.
+        name = department.name
+
+        # The head may have left while the department was deleted (offboarding only clears live departments).
+        if department.head_employee_id is not None:
+            head = await EmployeeRepository(self._db).get_employee_by_id(department.head_employee_id)
+            if head is None or head.status == EmployeeStatus.INACTIVE:
+                department.head_employee_id = None
+
+        try:
+            async with self._db.begin_nested():
+                department = await self._repo.restore_department(department)
+        except IntegrityError as error:
+            if _is_duplicate_department_name(error):
+                raise AlreadyExistsException(message=f"A department named '{name}' already exists") from error
+            raise
+        await self._audit.log_action(
+            organization_id=department.organization_id,
+            actor_user_id=actor_user_id,
+            action="reinstate",
+            entity_type="department",
+            entity_id=department.id,
+            changes={"old": None, "new": _snapshot(department, Department.__table__.columns.keys())},
         )
         return department
 
