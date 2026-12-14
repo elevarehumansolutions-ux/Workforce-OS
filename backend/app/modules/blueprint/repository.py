@@ -78,6 +78,20 @@ class BlueprintRepository:
         )
         return int(await self._db.scalar(stmt) or 0)
 
+    async def list_live_kpis_of_department(self, department_id: uuid.UUID) -> list[KPI]:
+        """The same KPIs as the count above, as rows, so they can be named or removed."""
+        stmt = (
+            select(KPI).where(KPI.department_id == department_id, KPI.deleted_at.is_(None)).order_by(KPI.name)
+        )
+        return list((await self._db.execute(stmt)).scalars().all())
+
+    async def list_live_objectives_of_department(self, department_id: uuid.UUID) -> list[OKR]:
+        """The same objectives as the count above, as rows."""
+        stmt = (
+            select(OKR).where(OKR.department_id == department_id, OKR.deleted_at.is_(None)).order_by(OKR.title)
+        )
+        return list((await self._db.execute(stmt)).scalars().all())
+
     # -- items ---------------------------------------------------------------
 
     async def has_pending_items(self, organization_id: uuid.UUID) -> bool:

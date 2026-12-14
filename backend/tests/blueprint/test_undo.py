@@ -145,6 +145,33 @@ async def test_undo_is_refused_when_a_kpi_was_added_by_hand(client, db_session, 
 
 
 @pytest.mark.asyncio
+async def test_confirming_deletes_what_was_added_by_hand(client, db_session, monkeypatch):
+    """The warning names the hand-made KPI and objective; with the confirmation they go with the department."""
+    _, headers, _, items = await _generate(client, db_session, monkeypatch, "bp_undo9@example.com")
+    await _add_everything(client, headers)
+    department = _by_title(items, "Operations")
+    real_department = (await client.get(DEPARTMENTS, headers=headers)).json()["data"][0]
+    await client.post(f"{BLUEPRINT}/{_by_title(items, 'Average transit time').id}/undo", headers=headers)
+    await client.post(
+        KPIS, json={"department_id": real_department["id"], "name": "Fuel cost", "weight": 20}, headers=headers
+    )
+    await client.post(
+        "/api/v1/okrs", json={"title": "Cut waste", "department_id": real_department["id"]}, headers=headers
+    )
+
+    preview = (await client.get(f"{BLUEPRINT}/{department.id}/undo-preview", headers=headers)).json()
+    assert preview["hand_made_kpis"] == ["Fuel cost"]
+    assert preview["hand_made_objectives"] == ["Cut waste"]
+
+    resp = await client.post(f"{BLUEPRINT}/{department.id}/undo?delete_hand_made=true", headers=headers)
+
+    assert resp.status_code == 200, resp.text
+    assert (await client.get(DEPARTMENTS, headers=headers)).json()["data"] == []
+    assert (await client.get(f"{KPIS}?limit=100", headers=headers)).json()["data"] == []
+    assert (await client.get("/api/v1/okrs", headers=headers)).json()["data"] == []
+
+
+@pytest.mark.asyncio
 async def test_a_second_click_on_undo_is_refused_clearly(client, db_session, monkeypatch):
     """Once undone the item waits again, so a repeated click has nothing to undo."""
     _, headers, _, items = await _generate(client, db_session, monkeypatch, "bp_undo7@example.com")

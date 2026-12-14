@@ -159,14 +159,18 @@ export interface UndoPreview {
   // How many of each kind were added under it: position, objective, key_result, kpi.
   removes: Record<string, number>;
   total: number;
+  // Added by hand to a department being undone; deleted only if the owner confirms.
+  hand_made_kpis: string[];
+  hand_made_objectives: string[];
 }
 
 export function previewUndo(id: string): Promise<UndoPreview> {
   return apiFetch<UndoPreview>("/blueprint/" + id + "/undo-preview", { method: "GET" });
 }
 
-export function undoBlueprintItem(id: string): Promise<{ undone: number }> {
-  return apiFetch<{ undone: number }>("/blueprint/" + id + "/undo", { method: "POST" });
+export function undoBlueprintItem(id: string, deleteHandMade: boolean): Promise<{ undone: number }> {
+  const query = deleteHandMade ? "?delete_hand_made=true" : "";
+  return apiFetch<{ undone: number }>("/blueprint/" + id + "/undo" + query, { method: "POST" });
 }
 
 // "3 roles, 2 objectives and 5 KPIs" (only the kinds that have something).

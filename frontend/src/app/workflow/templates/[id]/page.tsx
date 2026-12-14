@@ -6,7 +6,9 @@ import Link from "next/link";
 import { ApiError, apiFetch } from "@/lib/api";
 import AppShell from "@/components/AppShell";
 import PersonSelect from "@/components/PersonSelect";
-import { currentPersonOption, departmentName, employeeName, errorMessage, kpiDetail, loadCaller, onlyKpiOf, peopleOfDepartment, roleLabel } from "@/lib/tasks";
+import { currentPersonOption, departmentName, employeeName, errorMessage, isHr, kpiDetail, loadCaller, onlyKpiOf, peopleOfDepartment, roleLabel } from "@/lib/tasks";
+import ConfirmDeleteDialog from "@/components/ConfirmDeleteDialog";
+import type { RemovalKind } from "@/lib/removal";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -64,6 +66,8 @@ export default function WorkflowTemplateDetailPage() {
   // The company's working week, only to explain what "1 day" means under the field.
   const [week, setWeek] = useState<WorkingHours | null>(null);
   const [stepPosition, setStepPosition] = useState("");
+  // The open "Confirm delete" window (HR only): for this template or one of its steps.
+  const [removing, setRemoving] = useState<{ kind: RemovalKind; id: string; title: string } | null>(null);
   // The KPI the step's tasks count toward ("" = none). It must be a KPI of the step's department.
   const [stepKpi, setStepKpi] = useState("");
   // Other departments that do this step together with the one above, and when the case moves on.
@@ -349,6 +353,11 @@ export default function WorkflowTemplateDetailPage() {
   }
 
   async function deleteStep(step: WorkflowStep) {
+    // HR sees what is attached first and may delete anyway.
+    if (ctx && isHr(ctx)) {
+      setRemoving({ kind: "workflow-steps", id: step.id, title: 'Delete the step "' + step.name + '"?' });
+      return;
+    }
     if (!window.confirm('Delete the step "' + step.name + '"? The steps after it move up one place.')) return;
     setActionError("");
     setBusy(true);
@@ -433,6 +442,10 @@ export default function WorkflowTemplateDetailPage() {
 
   async function deleteTemplate() {
     if (!template) return;
+    if (ctx && isHr(ctx)) {
+      setRemoving({ kind: "workflow-templates", id: template.id, title: 'Delete the template "' + template.name + '" and all its steps?' });
+      return;
+    }
     if (!window.confirm('Delete the template "' + template.name + '" and all its steps? This can\'t be undone.')) return;
     setActionError("");
     setBusy(true);
@@ -445,6 +458,17 @@ export default function WorkflowTemplateDetailPage() {
           (err instanceof ApiError && err.code === "RESOURCE_IN_USE" ? " You can use Archive instead." : "")
       );
       setBusy(false);
+    }
+  }
+
+  // After a confirmed delete: a deleted template leaves this page, a deleted step stays on it.
+  function afterRemoval() {
+    const deletedTemplate = removing !== null && removing.kind === "workflow-templates";
+    setRemoving(null);
+    if (deletedTemplate) {
+      router.push("/workflow/templates");
+    } else {
+      setReloadCounter(reloadCounter + 1);
     }
   }
 
@@ -875,6 +899,16 @@ export default function WorkflowTemplateDetailPage() {
               </DndContext>
             )}
           </div>
+
+          {removing ? (
+            <ConfirmDeleteDialog
+              kind={removing.kind}
+              id={removing.id}
+              title={removing.title}
+              onDeleted={afterRemoval}
+              onClose={function () { setRemoving(null); }}
+            />
+          ) : null}
 
           {panel === "add" || panel === "edit" ? (
             <Modal title={panel === "add" ? addTitle : "Edit step"} onClose={function () { if (!busy) closePanel(); }} wide>
