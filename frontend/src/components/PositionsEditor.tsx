@@ -13,6 +13,8 @@ import DeleteRoleDialog from "@/components/DeleteRoleDialog";
 export interface PositionsEditorDepartment {
   id: string;
   name: string;
+  // Shown in the reporting chart for a department that has no roles yet.
+  head_employee_id?: string | null;
 }
 
 interface Position {
@@ -281,6 +283,40 @@ export default function PositionsEditor(props: {
     );
   }
 
+  // The chart is drawn from roles, so a department with none would not appear at all.
+  const departmentsWithoutRoles = departments.filter(function (d) {
+    return !positions.some(function (p) { return p.department_id === d.id; });
+  });
+
+  // Fills in the department on the "add a role" form above and puts the cursor in the title box.
+  function startFirstRole(departmentId: string) {
+    setNewDepartmentId(departmentId);
+    setNewParentId("");
+    const titleBox = document.getElementById("new-role-title");
+    if (titleBox) titleBox.focus();
+  }
+
+  function renderEmptyDepartment(d: PositionsEditorDepartment) {
+    const head = people.find(function (person) { return person.id === d.head_employee_id; });
+    return (
+      <li key={d.id}>
+        <div className="flex flex-wrap items-center gap-2 py-1">
+          <span className="h-1.5 w-1.5 rounded-full border border-gray-500" />
+          <span className="text-sm font-medium text-white">{d.name}</span>
+          <span className="rounded border border-dashed border-white/15 px-1.5 text-[11px] text-gray-500">No roles yet</span>
+          {head ? <span className="text-xs text-amber-300">★ {head.first_name} {head.last_name}</span> : null}
+          <button
+            type="button"
+            onClick={function () { startFirstRole(d.id); }}
+            className="text-xs font-medium text-indigo-400 hover:text-indigo-300"
+          >
+            Add its first role
+          </button>
+        </div>
+      </li>
+    );
+  }
+
   const selectClass =
     "rounded-lg border border-white/10 bg-[#0a0e1a] px-2 py-1.5 text-xs text-gray-300 outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-60";
   const inputClass =
@@ -365,6 +401,7 @@ export default function PositionsEditor(props: {
 
       <div className="mt-5 grid grid-cols-1 gap-3 rounded-lg border border-white/10 bg-[#0a0e1a] p-4 sm:grid-cols-4">
         <input
+          id="new-role-title"
           type="text"
           value={newTitle}
           onChange={function (e) {
@@ -515,13 +552,14 @@ export default function PositionsEditor(props: {
       </div>
 
       {/* Reporting chart */}
-      {!loading && positions.length > 0 ? (
+      {!loading && !loadError && (positions.length > 0 || departments.length > 0) ? (
         <div className="mt-6 border-t border-white/10 pt-5">
           <h3 className="text-sm font-semibold text-gray-300">Reporting chart</h3>
           <ul className="mt-3">
             {roots.map(function (root) {
               return renderNode(root, 0, new Set<string>());
             })}
+            {departmentsWithoutRoles.map(renderEmptyDepartment)}
           </ul>
         </div>
       ) : null}

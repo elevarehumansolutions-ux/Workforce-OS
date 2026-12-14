@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 
 import { COLORS, buildBoxes } from "@/components/OrgChartPicker";
 import type { Box, PickerDepartment, PickerEmployee, PickerPosition } from "@/components/OrgChartPicker";
@@ -9,10 +10,15 @@ import type { Box, PickerDepartment, PickerEmployee, PickerPosition } from "@/co
 // its box, "Vacant" where nobody does, a star on a department head, and "shared by N" on a role
 // several people hold. Clicking a person tells the page, which decides what to show.
 
+// A department as this chart needs it: the head matters when there is no role box to star.
+interface ChartDepartment extends PickerDepartment {
+  head_employee_id?: string | null;
+}
+
 interface OrgChartViewProps {
   positions: PickerPosition[];
   employees: PickerEmployee[];
-  departments: PickerDepartment[];
+  departments: ChartDepartment[];
   // Employee ids that head a department, shown with a star.
   headIds: string[];
   selectedPersonId: string;
@@ -154,6 +160,34 @@ export default function OrgChartView(props: OrgChartViewProps) {
     );
   }
 
+  // The chart is drawn from roles, so a department with none would not appear at all.
+  const departmentsWithoutRoles = props.departments.filter(function (d) {
+    return !props.positions.some(function (p) { return p.department_id === d.id; });
+  });
+
+  function renderEmptyDepartment(d: ChartDepartment) {
+    const head = props.employees.find(function (e) { return e.id === d.head_employee_id; });
+    return (
+      <li key={d.id}>
+        <div
+          className="inline-block w-52 rounded-xl border border-dashed border-white/25 bg-[#0a0e1a] px-3 py-3 text-left"
+          style={{ borderTop: "3px solid " + colorOfDepartment[d.id] }}
+          onDragOver={allowDrop}
+          onDrop={function (event) { handleDrop(event, "", d.id); }}
+        >
+          <p className="text-sm font-semibold leading-snug text-white">{d.name}</p>
+          <p className="mt-0.5 text-xs text-gray-400">No roles yet</p>
+          {head ? <div className="mt-2">{personButton(head)}</div> : null}
+          {props.onMoveRole ? (
+            <Link href="/organization-structure" className="mt-2 block text-[11px] text-gray-500 underline hover:text-indigo-300">
+              Add its first role
+            </Link>
+          ) : null}
+        </div>
+      </li>
+    );
+  }
+
   function renderNode(box: Box) {
     return (
       <li key={box.position.id}>
@@ -163,17 +197,20 @@ export default function OrgChartView(props: OrgChartViewProps) {
     );
   }
 
-  if (props.positions.length === 0) {
+  if (props.positions.length === 0 && props.departments.length === 0) {
     return (
       <p className="rounded-lg border border-white/10 p-6 text-center text-sm text-gray-400">
-        There are no roles yet, so there is no chart to show.
+        There are no departments or roles yet, so there is no chart to show.
       </p>
     );
   }
 
+  // One top role can stand alone. Anything more hangs under a "Company" bubble.
+  const singleTop = roots.length === 1 && departmentsWithoutRoles.length === 0;
+
   return (
     <div>
-      {/* Drop targets for a role: a department with no roles yet has no box to drop onto. */}
+      {/* Drop targets for a role: one chip per department, so there is no need to scroll to its boxes. */}
       {props.onMoveRole ? (
         <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-gray-500">
           <span>Drag a person onto a role, or a role onto a department:</span>
@@ -196,14 +233,17 @@ export default function OrgChartView(props: OrgChartViewProps) {
       <div className="overflow-x-auto pb-3 [color-scheme:dark]">
         <div className="org-tree mx-auto w-max min-w-full">
           <ul>
-            {roots.length === 1 ? (
+            {singleTop ? (
               renderNode(roots[0])
             ) : (
               <li>
                 <div className="inline-block rounded-full border border-white/20 bg-[#111726] px-5 py-2 text-sm font-semibold text-gray-200">
                   Company
                 </div>
-                <ul>{roots.map(renderNode)}</ul>
+                <ul>
+                  {roots.map(renderNode)}
+                  {departmentsWithoutRoles.map(renderEmptyDepartment)}
+                </ul>
               </li>
             )}
           </ul>

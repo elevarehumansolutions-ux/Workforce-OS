@@ -529,6 +529,9 @@ clocked in, and one KPI. Sign in as that department's head or HR.
 Merging deploys (no migration). Sign in as HR, open Organization Structure.
 
 1. "+ Add department", name "Test Desk". It appears. Add "test desk" again: "already exists" in the window.
+1b. (to-do 92) With no role in Test Desk: the Reporting chart below lists it as "No roles yet"; "Add its first
+   role" selects it in the form. On Employees, Org chart, it is a dashed box under "Company". After adding a role
+   the dashed box and line are replaced by the role. (Do step 2 before adding a role, or use a second department.)
 2. Assign task form, choose Test Desk: the suggestions box says nobody can be suggested yet (Stage 14 step 5).
 3. Edit it (rename, tick critical, revenue 10). Undo: old values. Redo: new values.
 4. Delete it. Undo: it is back with the same values. Redo: gone again.

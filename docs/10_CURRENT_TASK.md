@@ -1,6 +1,10 @@
 # Current Task
 
-**Now (2026-12-03): slice 1 (suggested owners) is merged (PR #98) and being live-tested:
+**Latest (2026-12-03): to-do 91 part 1 is merged (PR #101) and department confirm-delete passed live. To-do 92
+(departments with no roles on the charts) is built on `empty-departments-on-chart`: merge, run Stage 15 step 1b.
+Then: Stage 15 step 5b, to-do 91 part 2, the rest of Stages 15 and 14.**
+
+**Earlier the same day: slice 1 (suggested owners) is merged (PR #98) and being live-tested:
 `15_LIVE_TEST_PLAN.md` Stage 14. Steps 1 to 4 passed (step 4 after to-dos 88 and 89, merged as PR #99). Left:
 steps 5 and 6. Local branch `slice-1-wrap-up`: to-do 90 (department add/edit/delete with Undo/Redo) built
 there; merged (PR #100). Branch `confirm-delete`: to-do 91 part 1 (confirm-delete for departments and roles)
