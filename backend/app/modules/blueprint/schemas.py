@@ -223,6 +223,9 @@ class UndoPreviewResponse(BaseModel):
     kind: str
     removes: dict[str, int]
     total: int
+    # Added by hand to a department being undone. They are deleted only if the owner confirms.
+    hand_made_kpis: list[str]
+    hand_made_objectives: list[str]
 
 
 class UndoResponse(BaseModel):

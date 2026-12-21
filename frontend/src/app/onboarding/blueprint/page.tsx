@@ -41,6 +41,7 @@ import type {
   UndoPreview,
 } from "@/lib/blueprint";
 import Logo from "@/components/Logo";
+import AttachedList from "@/components/AttachedList";
 
 const ONBOARDING_STEPS = ["Business DNA", "OS Structure", "Invite Team"];
 
@@ -296,8 +297,11 @@ export default function BlueprintPage() {
   async function confirmUndo() {
     if (!undoing) return;
     const item = undoing.item;
+    // The window has listed them by name, so pressing its button is the confirmation.
+    const preview = undoing.preview;
+    const deleteHandMade = preview !== null && preview.hand_made_kpis.length + preview.hand_made_objectives.length > 0;
     setUndoing(null);
-    await runAction(item, function () { return undoBlueprintItem(item.id); }, "Couldn't undo that.");
+    await runAction(item, function () { return undoBlueprintItem(item.id, deleteHandMade); }, "Couldn't undo that.");
   }
 
   function approve(item: BlueprintItem) {
@@ -1149,6 +1153,15 @@ export default function BlueprintPage() {
                       : "It will be removed from your company and go back to waiting. You can add it again."}
                   </p>
                 )}
+                {undoing.preview && undoing.preview.hand_made_kpis.length + undoing.preview.hand_made_objectives.length > 0 ? (
+                  <div className="mt-3 space-y-2">
+                    <AttachedList heading="KPIs you added by hand: deleted for good" names={undoing.preview.hand_made_kpis} />
+                    <AttachedList heading="Objectives you added by hand: deleted for good" names={undoing.preview.hand_made_objectives} />
+                    <p className="text-xs text-amber-300">
+                      These are not part of the suggested plan, so they will not come back. Only an HR administrator can delete them.
+                    </p>
+                  </div>
+                ) : null}
                 <div className="mt-5 flex justify-end gap-2">
                   <button
                     type="button"

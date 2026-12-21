@@ -42,6 +42,34 @@ export function removeRoleAndAttached(positionId: string, movePeopleTo: string |
   });
 }
 
+// Workflows, steps, objectives and key results share one window. Each kind below is the last
+// part of its address: GET lists what is attached, POST deletes.
+export type RemovalKind = "workflow-templates" | "workflow-steps" | "objectives" | "key-results";
+
+// One heading in the window with the names under it.
+export interface AttachedGroup {
+  heading: string;
+  names: string[];
+}
+
+// The server sends different lists for each kind; this gives each list its heading.
+export async function loadAttachedGroups(kind: RemovalKind, id: string): Promise<AttachedGroup[]> {
+  const found = await apiFetch<Record<string, string[]>>("/removal/" + kind + "/" + id);
+  const headings: Record<string, string> = {
+    running_cases: "Running cases that will be cancelled",
+    open_tasks: kind === "workflow-steps" ? "Open tasks that will be cancelled; their cases move on" : "Their open tasks, cancelled with them",
+    key_results: "Key results deleted with it",
+    kpis: "KPIs that stay, but no longer measure it",
+  };
+  return Object.keys(found).map(function (name) {
+    return { heading: headings[name], names: found[name] };
+  });
+}
+
+export function removeAndAttached(kind: RemovalKind, id: string) {
+  return apiFetch("/removal/" + kind + "/" + id, { method: "POST" });
+}
+
 export function hasAttachments(found: DepartmentAttachments): boolean {
   const names =
     found.roles_with_people.length +

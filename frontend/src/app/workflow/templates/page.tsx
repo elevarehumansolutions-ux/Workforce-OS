@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ApiError, apiFetch } from "@/lib/api";
 import AppShell from "@/components/AppShell";
-import { departmentName, errorMessage, formatDateTime, loadCaller, roleLabel } from "@/lib/tasks";
+import { departmentName, errorMessage, formatDateTime, isHr, loadCaller, roleLabel } from "@/lib/tasks";
+import ConfirmDeleteDialog from "@/components/ConfirmDeleteDialog";
 import type { CallerContext, PaginatedResponse } from "@/lib/tasks";
 import { canManageTemplates, canStartCase } from "@/lib/workflow";
 import type { WorkflowTemplate } from "@/lib/workflow";
@@ -29,6 +30,8 @@ export default function WorkflowTemplatesPage() {
   const [busyId, setBusyId] = useState("");
   const [actionError, setActionError] = useState("");
   const [archiveHintId, setArchiveHintId] = useState("");
+  // The template whose "Confirm delete" window is open (HR only).
+  const [removing, setRemoving] = useState<WorkflowTemplate | null>(null);
 
   const manage = ctx !== null && canManageTemplates(ctx);
   // Only people who can build templates see archived ones.
@@ -100,6 +103,11 @@ export default function WorkflowTemplatesPage() {
   }
 
   async function remove(t: WorkflowTemplate) {
+    // HR sees what is attached first and may delete anyway.
+    if (ctx && isHr(ctx)) {
+      setRemoving(t);
+      return;
+    }
     if (!window.confirm('Delete the template "' + t.name + '" and all its steps? This can\'t be undone.')) return;
     setActionError("");
     setArchiveHintId("");
@@ -272,6 +280,19 @@ export default function WorkflowTemplatesPage() {
             </button>
           </div>
         </div>
+      ) : null}
+
+      {removing ? (
+        <ConfirmDeleteDialog
+          kind="workflow-templates"
+          id={removing.id}
+          title={'Delete the template "' + removing.name + '" and all its steps?'}
+          onDeleted={function () {
+            setRemoving(null);
+            setReloadCounter(reloadCounter + 1);
+          }}
+          onClose={function () { setRemoving(null); }}
+        />
       ) : null}
     </AppShell>
   );

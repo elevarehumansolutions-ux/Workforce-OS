@@ -9,21 +9,33 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import ValidationException
+from app.core.exceptions import ValidationException, WorkflowStepNotFoundException
 from app.modules.ai.service import AISuggestionService
 from app.modules.audit_and_notification.enums import NotificationCategory
-from app.modules.audit_and_notification.service import NotificationService
+from app.modules.audit_and_notification.service import AuditService, NotificationService
+from app.modules.kpis.repository import KPIRepository
 from app.modules.kpis.schemas import KPIGroupUpdateRequest
 from app.modules.kpis.service import KPIService
+from app.modules.okrs.repository import KeyResultRepository
+from app.modules.okrs.service import KeyResultService, OKRService
 from app.modules.organization.enums import EmployeeStatus
 from app.modules.organization.models import Employee, Position
 from app.modules.organization.service import DepartmentService, EmployeeService, PositionService
 from app.modules.tasks.service import TaskService
 from app.modules.tenancy_identity.models import Membership
-from app.modules.workflow.service import InstanceService, TemplateService
+from app.modules.workflow.repository import StepRepository
+from app.modules.workflow.service import InstanceService, StepService, TemplateService
 
 from .repository import RemovalRepository
-from .schemas import DepartmentAttachments, DepartmentRemovalRequest, RoleAttachments, RoleRemovalRequest
+from .schemas import (
+    DepartmentAttachments,
+    DepartmentRemovalRequest,
+    GoalAttachments,
+    RoleAttachments,
+    RoleRemovalRequest,
+    StepAttachments,
+    WorkflowAttachments,
+)
 
 
 def _full_name(person: Employee) -> str:
@@ -226,6 +238,134 @@ class RemovalService:
                 "Your old role was deleted.",
             )
         await self._delete_empty_role(caller, position_id)
+
+    # ------------------------------------------------------------------ workflows
+
+    async def describe_workflow(self, caller: Membership, template_id: uuid.UUID) -> WorkflowAttachments:
+        """What deleting a workflow would stop. Changes nothing.
+
+        Raises:
+            WorkflowTemplateNotFoundException: Unknown in this company.
+        """
+        await TemplateService(self._db).get_template(caller, template_id)
+        cases = await self._repo.list_running_cases_of_template(template_id)
+        tasks = await self._repo.list_open_tasks_of_cases([case.id for case in cases])
+        return WorkflowAttachments(
+            running_cases=[case.subject for case in cases],
+            open_tasks=[task.title for task in tasks],
+        )
+
+    async def remove_workflow(self, caller: Membership, template_id: uuid.UUID) -> None:
+        """Cancel its running cases (that closes their tasks), then delete it.
+
+        Raises:
+            WorkflowTemplateNotFoundException: Unknown in this company.
+        """
+        templates = TemplateService(self._db)
+        template = await templates.get_template(caller, template_id)
+        # Read now: later steps refresh this object.
+        reason = "Workflow deleted: " + template.name
+
+        case_ids = [case.id for case in await self._repo.list_running_cases_of_template(template_id)]
+        for case_id in case_ids:
+            await InstanceService(self._db).cancel_instance(caller, case_id, reason)
+        await templates.delete_template(caller, template_id)
+
+    async def describe_step(self, caller: Membership, step_id: uuid.UUID) -> StepAttachments:
+        """What deleting a step would cancel. Changes nothing.
+
+        Raises:
+            WorkflowStepNotFoundException: Unknown in this company.
+        """
+        await self._check_step_exists(step_id)
+        tasks = await self._repo.list_open_tasks_of_step(step_id)
+        return StepAttachments(open_tasks=[task.title for task in tasks])
+
+    async def remove_step(self, caller: Membership, step_id: uuid.UUID) -> None:
+        """Cancel the open tasks on a step, so each case moves on, then delete the step.
+
+        Raises:
+            WorkflowStepNotFoundException: Unknown in this company.
+        """
+        await self._check_step_exists(step_id)
+        task_service = TaskService(self._db)
+
+        # One at a time, looking again after each: on a step several departments share, cancelling
+        # the lead's task also closes the helpers' tasks.
+        tasks = await self._repo.list_open_tasks_of_step(step_id)
+        while tasks:
+            await task_service.cancel_task(caller, tasks[0].id, "The workflow step was deleted")
+            tasks = await self._repo.list_open_tasks_of_step(step_id)
+
+        await StepService(self._db).delete_step(caller, step_id)
+
+    async def _check_step_exists(self, step_id: uuid.UUID) -> None:
+        if await StepRepository(self._db).get_step_by_id(step_id) is None:
+            raise WorkflowStepNotFoundException()
+
+    # ------------------------------------------------------------------ objectives and key results
+
+    async def describe_objective(self, okr_id: uuid.UUID) -> GoalAttachments:
+        """What hangs on an objective. Changes nothing.
+
+        Raises:
+            OKRNotFoundException: Unknown in this company.
+        """
+        await OKRService(self._db).get_okr_by_id(okr_id)
+        key_results = await KeyResultRepository(self._db).list_all_key_results_of_okr(okr_id)
+        kpis = await self._repo.list_kpis_measuring([kr.id for kr in key_results])
+        return GoalAttachments(
+            key_results=[kr.description for kr in key_results],
+            kpis=[kpi.name for kpi in kpis],
+        )
+
+    async def remove_objective(self, actor_user_id: uuid.UUID, okr_id: uuid.UUID) -> None:
+        """Unlink the KPIs measuring it, then delete it with its key results.
+
+        Raises:
+            OKRNotFoundException: Unknown in this company.
+        """
+        objectives = OKRService(self._db)
+        await objectives.get_okr_by_id(okr_id)
+        key_results = await KeyResultRepository(self._db).list_all_key_results_of_okr(okr_id)
+        await self._unlink_kpis(actor_user_id, [kr.id for kr in key_results])
+        await objectives.delete_okr(okr_id, actor_user_id)
+
+    async def describe_key_result(self, key_result_id: uuid.UUID) -> GoalAttachments:
+        """What hangs on a key result. Changes nothing.
+
+        Raises:
+            KeyResultNotFoundException: Unknown in this company.
+        """
+        await KeyResultService(self._db).get_key_result_by_id(key_result_id)
+        kpis = await self._repo.list_kpis_measuring([key_result_id])
+        return GoalAttachments(key_results=[], kpis=[kpi.name for kpi in kpis])
+
+    async def remove_key_result(self, actor_user_id: uuid.UUID, key_result_id: uuid.UUID) -> None:
+        """Unlink the KPIs measuring it, then delete it.
+
+        Raises:
+            KeyResultNotFoundException: Unknown in this company.
+        """
+        key_results = KeyResultService(self._db)
+        await key_results.get_key_result_by_id(key_result_id)
+        await self._unlink_kpis(actor_user_id, [key_result_id])
+        await key_results.delete_key_result(key_result_id, actor_user_id)
+
+    async def _unlink_kpis(self, actor_user_id: uuid.UUID, key_result_ids: list[uuid.UUID]) -> None:
+        """The KPIs keep their weights and scores; they just stop pointing at the key result."""
+        kpi_repo = KPIRepository(self._db)
+        for kpi in await self._repo.list_kpis_measuring(key_result_ids):
+            old_key_result_id = str(kpi.key_result_id)  # read before the update changes the object
+            await kpi_repo.update_kpi(kpi, {"key_result_id": None})
+            await AuditService(self._db).log_action(
+                organization_id=kpi.organization_id,
+                actor_user_id=actor_user_id,
+                action="update",
+                entity_type="kpi",
+                entity_id=kpi.id,
+                changes={"old": {"key_result_id": old_key_result_id}, "new": {"key_result_id": None}},
+            )
 
     # ------------------------------------------------------------------ shared
 

@@ -39,3 +39,23 @@ class RoleRemovalRequest(BaseModel):
 
     # Needed when people hold the role.
     move_people_to_position_id: uuid.UUID | None = None
+
+
+class WorkflowAttachments(BaseModel):
+    """What deleting a workflow would stop."""
+
+    running_cases: list[str]
+    open_tasks: list[str]
+
+
+class StepAttachments(BaseModel):
+    """What deleting a step would cancel."""
+
+    open_tasks: list[str]
+
+
+class GoalAttachments(BaseModel):
+    """What hangs on an objective or a key result. The KPIs stay; only the link goes."""
+
+    key_results: list[str]
+    kpis: list[str]

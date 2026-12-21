@@ -545,6 +545,20 @@ Merging deploys (no migration). Sign in as HR, open Organization Structure.
 7. Reload the page: Undo and Redo are gone.
 8. A manager sees no Add, Edit, Delete, Undo or Redo.
 
+## Stage 16: Confirm-delete for workflows, goals and the plan (to-do 91, part 2)
+
+Sign in as HR.
+
+1. Workflow templates: make "Delete test" with two steps and start a case on it. Open the template and Delete step 1:
+   the window lists the open task. Confirm. The task is cancelled and the case now waits on the next step.
+2. Delete the template: the window lists the running case and its task. Confirm. The case shows as cancelled with
+   "Workflow deleted: Delete test".
+3. Strategy: add an objective with a key result and a KPI measuring it. Delete the key result: the window names the
+   KPI. Confirm. The KPI still exists, no longer linked. Repeat by deleting a whole objective.
+4. Plan review (only with a plan whose department was added): add a KPI to that department by hand, then Undo the
+   department. The window names it. Confirm.
+5. As a manager, deleting a template with a running case is still refused, with Archive suggested.
+
 ## What to send me after each stage
 
 - What you did, what you expected, what happened.

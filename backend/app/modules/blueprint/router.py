@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_db, require_org_role
-from app.core.exceptions import ValidationException
+from app.core.exceptions import PermissionDeniedException, ValidationException
 from app.core.schemas import PaginationResponse
 from app.core.triggers import trigger_blueprint_generation
 from app.modules.tenancy_identity.models import Membership
@@ -213,19 +213,24 @@ async def undo_preview(
     db: AsyncSession = Depends(get_db),
     caller: Membership = Depends(require_org_role(*_REVIEW_ROLES)),
 ) -> UndoPreviewResponse:
-    """What undoing an added item would also remove (counts by kind). Changes nothing."""
-    item, counts = await BlueprintUndo(db).preview(item_id)
+    """What undoing an added item would also remove (counts by kind, hand-made things by name). Changes nothing."""
+    undo = BlueprintUndo(db)
+    item, counts = await undo.preview(item_id)
+    kpis, objectives = await undo.list_hand_made(item_id)
     return UndoPreviewResponse(
         title=item.reviewed_title or item.title,
         kind=item.kind,
         removes=counts,
         total=sum(counts.values()),
+        hand_made_kpis=[kpi.name for kpi in kpis],
+        hand_made_objectives=[objective.title for objective in objectives],
     )
 
 
 @router.post("/blueprint/{item_id}/undo", status_code=200)
 async def undo_item(
     item_id: uuid.UUID,
+    delete_hand_made: bool = Query(default=False),
     db: AsyncSession = Depends(get_db),
     caller: Membership = Depends(require_org_role(*_REVIEW_ROLES)),
 ) -> UndoResponse:
@@ -233,8 +238,12 @@ async def undo_item(
 
     If another module refuses a removal (a person still holds the role, a task still points at
     it) the answer is that refusal (409 ``RESOURCE_IN_USE``) and nothing is changed.
+
+    ``delete_hand_made`` also removes KPIs and objectives added by hand; HR only, like deleting them.
     """
-    undone = await BlueprintUndo(db).undo(item_id, caller.user_id)
+    if delete_hand_made and caller.role != "hr_administrator":
+        raise PermissionDeniedException("Only an HR administrator can delete KPIs and objectives added by hand")
+    undone = await BlueprintUndo(db).undo(item_id, caller.user_id, delete_hand_made)
     await db.commit()
     return UndoResponse(undone=undone)
 

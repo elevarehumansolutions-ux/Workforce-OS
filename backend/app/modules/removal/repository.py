@@ -109,6 +109,39 @@ class RemovalRepository:
             .order_by(WorkflowInstance.created_at)
         )
 
+    async def list_running_cases_of_template(self, template_id: uuid.UUID) -> list[WorkflowInstance]:
+        return await self._all(
+            select(WorkflowInstance)
+            .where(
+                WorkflowInstance.workflow_template_id == template_id,
+                WorkflowInstance.status == InstanceStatus.IN_PROGRESS.value,
+            )
+            .order_by(WorkflowInstance.created_at)
+        )
+
+    async def list_open_tasks_of_cases(self, case_ids: list[uuid.UUID]) -> list[Task]:
+        return await self._all(
+            select(Task)
+            .where(Task.workflow_instance_id.in_(case_ids), Task.status.in_(OPEN_TASK_STATUSES))
+            .order_by(Task.created_at)
+        )
+
+    async def list_open_tasks_of_step(self, step_id: uuid.UUID) -> list[Task]:
+        return await self._all(
+            select(Task)
+            .where(
+                Task.workflow_step_id == step_id,
+                Task.status.in_(OPEN_TASK_STATUSES),
+                Task.deleted_at.is_(None),
+            )
+            .order_by(Task.created_at)
+        )
+
+    async def list_kpis_measuring(self, key_result_ids: list[uuid.UUID]) -> list[KPI]:
+        return await self._all(
+            select(KPI).where(KPI.key_result_id.in_(key_result_ids), KPI.deleted_at.is_(None)).order_by(KPI.name)
+        )
+
     async def list_pending_recommendations(
         self, department_id: uuid.UUID | None, position_ids: list[uuid.UUID], kpi_ids: list[uuid.UUID]
     ) -> list[AISuggestion]:

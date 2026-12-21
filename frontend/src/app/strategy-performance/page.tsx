@@ -4,14 +4,13 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
+import ConfirmDeleteDialog from "@/components/ConfirmDeleteDialog";
 import { departmentName, errorMessage, isHr, loadCaller, roleLabel } from "@/lib/tasks";
 import type { CallerContext } from "@/lib/tasks";
 import { useLoad } from "@/lib/useLoad";
 import {
   addKeyResult,
   addObjective,
-  deleteKeyResult,
-  deleteObjective,
   editKeyResult,
   loadMeasuringKpis,
   loadObjectives,
@@ -23,40 +22,27 @@ const INPUT = "w-full rounded-lg border border-white/10 bg-[#05070f] px-3 py-2 t
 const BUTTON = "rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-600 disabled:opacity-50";
 const GHOST = "rounded-lg border border-white/10 px-3 py-1.5 text-xs text-gray-200 hover:bg-white/5";
 
-// ---- "Delete?" with a confirm step; shows the server's reason if it refuses
+// ---- "Delete" opens a window listing what is attached, and deletes on "Confirm delete"
 
-function DeleteControl(props: { what: string; onDelete: () => Promise<void>; onDone: () => void }) {
+function DeleteControl(props: { kind: "objectives" | "key-results"; id: string; title: string; onDone: () => void }) {
   const [asking, setAsking] = useState(false);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
 
-  async function confirm() {
-    setBusy(true);
-    setError("");
-    try {
-      await props.onDelete();
-      props.onDone();
-    } catch (err) {
-      setError(errorMessage(err, "Could not delete."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!asking) {
-    return <button onClick={() => setAsking(true)} className={GHOST + " text-red-300"}>Delete</button>;
-  }
   return (
-    <div className="space-y-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3">
-      <p className="text-xs text-red-100">Delete this {props.what}?</p>
-      {error ? <p className="text-xs text-red-300">{error}</p> : null}
-      <div className="flex gap-2">
-        <button onClick={confirm} disabled={busy} className="rounded-lg bg-red-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-600 disabled:opacity-50">
-          Yes, delete
-        </button>
-        <button onClick={() => { setAsking(false); setError(""); }} className={GHOST}>Keep it</button>
-      </div>
-    </div>
+    <>
+      <button type="button" onClick={() => setAsking(true)} className={GHOST + " text-red-300"}>Delete</button>
+      {asking ? (
+        <ConfirmDeleteDialog
+          kind={props.kind}
+          id={props.id}
+          title={props.title}
+          onDeleted={() => {
+            setAsking(false);
+            props.onDone();
+          }}
+          onClose={() => setAsking(false)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -144,7 +130,7 @@ function KeyResultRow(props: {
       {props.canEdit ? (
         <div className="flex items-start gap-2">
           <button onClick={() => setEditing(true)} className={GHOST}>Edit</button>
-          <DeleteControl what="key result" onDelete={() => deleteKeyResult(kr.id)} onDone={props.onChanged} />
+          <DeleteControl kind="key-results" id={kr.id} title={'Delete the key result "' + kr.description + '"?'} onDone={props.onChanged} />
         </div>
       ) : null}
     </div>
@@ -222,7 +208,7 @@ function ObjectiveCard(props: {
           {props.canEdit ? (
             <div className="flex items-start gap-2">
               <button onClick={() => setRenaming(true)} className={GHOST}>Rename</button>
-              <DeleteControl what="objective and all its key results" onDelete={() => deleteObjective(o.id)} onDone={props.onChanged} />
+              <DeleteControl kind="objectives" id={o.id} title={'Delete the objective "' + o.title + '" and its key results?'} onDone={props.onChanged} />
             </div>
           ) : null}
         </div>

@@ -23,9 +23,12 @@ from app.core.exceptions import (
     ValidationException,
 )
 from app.modules.audit_and_notification.service import AuditService
+from app.modules.kpis.models import KPI
 from app.modules.kpis.service import KPIService
+from app.modules.okrs.models import OKR
 from app.modules.okrs.service import KeyResultService, OKRService
 from app.modules.organization.service import DepartmentService, PositionService
+from app.modules.removal.service import RemovalService
 
 from .enums import BlueprintKind, BlueprintStatus
 from .models import BlueprintItem
@@ -176,6 +179,39 @@ class BlueprintUndo:
             counts[other.kind] = counts.get(other.kind, 0) + 1
         return item, counts
 
+    async def list_hand_made(self, item_id: uuid.UUID) -> tuple[list[KPI], list[OKR]]:
+        """KPIs and objectives someone added by hand to a department this undo would remove."""
+        item = await self._get_added_item(item_id)
+        batch = await self._repo.list_batch_items(item.batch_id)
+        affected = everything_added_under(item, batch) + [item]
+        # What the plan itself created is already counted in the warning.
+        from_the_plan = [one.created_entity_id for one in affected]
+
+        kpis: list[KPI] = []
+        objectives: list[OKR] = []
+        for one in affected:
+            if one.kind != BlueprintKind.DEPARTMENT.value:
+                continue
+            for kpi in await self._repo.list_live_kpis_of_department(one.created_entity_id):
+                if kpi.id not in from_the_plan:
+                    kpis.append(kpi)
+            for objective in await self._repo.list_live_objectives_of_department(one.created_entity_id):
+                if objective.id not in from_the_plan:
+                    objectives.append(objective)
+        return kpis, objectives
+
+    async def _delete_hand_made(self, item_id: uuid.UUID, actor_user_id: uuid.UUID) -> None:
+        """Delete them, KPIs first. A KPI elsewhere that measured one of these objectives is only unlinked."""
+        kpis, objectives = await self.list_hand_made(item_id)
+        # Read the ids first: each delete refreshes the objects.
+        found_kpis = [(kpi.id, kpi.organization_id) for kpi in kpis]
+        objective_ids = [objective.id for objective in objectives]
+
+        for kpi_id, organization_id in found_kpis:
+            await self._remove_kpi(kpi_id, actor_user_id, organization_id)
+        for objective_id in objective_ids:
+            await RemovalService(self._db).remove_objective(actor_user_id, objective_id)
+
     async def _remove_real_row(self, item: BlueprintItem, actor_user_id: uuid.UUID) -> None:
         """Delete the real row behind an item, through the module that owns it.
 
@@ -250,8 +286,10 @@ class BlueprintUndo:
         item.reviewed_at = None
         item.created_entity_id = None
 
-    async def undo(self, item_id: uuid.UUID, actor_user_id: uuid.UUID) -> int:
+    async def undo(self, item_id: uuid.UUID, actor_user_id: uuid.UUID, delete_hand_made: bool = False) -> int:
         """Undo an added item and everything added under it. Returns how many plan items went back.
+
+        ``delete_hand_made`` is the owner's confirmation that KPIs and objectives added by hand go too.
 
         All or nothing: if any real row cannot be removed, the error is raised, the router does
         not commit, and nothing changes.
@@ -263,6 +301,9 @@ class BlueprintUndo:
         # A savepoint, so a refusal half way undoes the removals made before it, whatever the
         # caller does with the outer transaction.
         async with self._db.begin_nested():
+            # Before the plan's own rows: a hand-made KPI may measure a key result of the plan.
+            if delete_hand_made:
+                await self._delete_hand_made(item_id, actor_user_id)
             for one in affected:
                 await self._remove_real_row(one, actor_user_id)
             for one in affected:

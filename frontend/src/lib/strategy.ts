@@ -84,16 +84,6 @@ export async function addKeyResult(okrId: string, description: string, targetDat
   });
 }
 
-// The server refuses (409) while a KPI still measures a key result, and its
-// message says how many; the screen shows that message as it is.
-export async function deleteObjective(id: string): Promise<void> {
-  await apiFetch("/okrs/" + id, { method: "DELETE" });
-}
-
-export async function deleteKeyResult(id: string): Promise<void> {
-  await apiFetch("/key-results/" + id, { method: "DELETE" });
-}
-
 export async function editKeyResult(id: string, description: string, targetDate: string | null): Promise<void> {
   await apiFetch("/key-results/" + id, {
     method: "PATCH",
